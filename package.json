@@ -1,0 +1,16 @@
+{
+  "name": "datawithanki-studio",
+  "version": "0.1.0",
+  "description": "Topic in, approved Instagram carousel + LinkedIn PDF post out, published at the time you pick.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "setup": "npx playwright install chromium",
+    "render:sample": "node src/render.js samples/sql-window-functions.json data/out"
+  },
+  "engines": { "node": ">=22.5" },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "playwright": "1.50.0"
+  }
+}

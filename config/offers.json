@@ -1,0 +1,55 @@
+{
+  "_readme": "Monetization offers. Each post picks one. The CTA slide, Instagram caption and LinkedIn post are written around it. Edit links/prices to your real ones. ig_keyword must match a ManyChat (or Meta-approved) comment-to-DM rule on Instagram.",
+  "offers": [
+    {
+      "id": "free-roadmap",
+      "label": "Free lead magnet: Data & AI Roadmap 2027 (grows email list)",
+      "stage": "lead",
+      "ig_keyword": "ROADMAP",
+      "ig_dm_message": "Here's your Data & AI Roadmap 2027 🚀 {{link}} — I send one practical Data & AI email a week.",
+      "link": "https://datawithanki.com/roadmap",
+      "slide_offer": "my free *Data & AI Roadmap 2027* (PDF)",
+      "linkedin_cta": "I put the full roadmap in a free PDF. It's in my Featured section."
+    },
+    {
+      "id": "sql-pack",
+      "label": "Paid product: SQL for DE Interviews pack (₹299)",
+      "stage": "product",
+      "ig_keyword": "SQL",
+      "ig_dm_message": "Here's the free SQL cheat sheet 📊 {{free_link}}\nWant 60 solved interview problems? The full pack is ₹299: {{link}}",
+      "link": "https://topmate.io/datawithanki/sql-pack",
+      "free_link": "https://datawithanki.com/sql-cheatsheet",
+      "slide_offer": "the free *SQL cheat sheet* + my full interview pack",
+      "linkedin_cta": "Full SQL interview pack (60 solved problems) is linked in my Featured section."
+    },
+    {
+      "id": "topmate-call",
+      "label": "1:1 call on Topmate (₹499 roadmap / resume review)",
+      "stage": "service",
+      "ig_keyword": "CALL",
+      "ig_dm_message": "Happy to help 🙌 Book a 30-min roadmap / resume review here: {{link}}",
+      "link": "https://topmate.io/datawithanki",
+      "slide_offer": "the link to book a *1:1 roadmap call*",
+      "linkedin_cta": "If you want a personal roadmap, I do 1:1 calls (link in Featured)."
+    },
+    {
+      "id": "automation-service",
+      "label": "Freelance: AI automation / data pipeline projects",
+      "stage": "service",
+      "ig_keyword": "AUTOMATE",
+      "ig_dm_message": "Love it! Tell me what you want automated and I'll reply with how I'd build it: {{link}}",
+      "link": "https://datawithanki.com/work-with-me",
+      "slide_offer": "how I can build this *for your team*",
+      "linkedin_cta": "I build automations like this for teams. DM me 'automate' if you want one."
+    },
+    {
+      "id": "none",
+      "label": "No offer (pure value, grows reach)",
+      "stage": "reach",
+      "ig_keyword": "",
+      "link": "",
+      "slide_offer": "",
+      "linkedin_cta": ""
+    }
+  ]
+}

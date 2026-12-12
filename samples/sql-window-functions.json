@@ -1,0 +1,14 @@
+{
+  "id": "sample-sql-window-functions",
+  "title": "SQL window functions",
+  "pillar": "SQL & Python",
+  "theme": "night",
+  "slides": [
+    { "type": "cover", "kicker": "SQL for Data Engineers", "title": "Window functions, *finally* explained", "subtitle": "The one SQL topic that shows up in almost every DE interview." },
+    { "type": "text", "title": "GROUP BY *squashes* rows", "body": "A window function keeps every row and adds a calculation across related rows next to it.", "note": "Think: a running total on your Swiggy order history, without losing any order." },
+    { "type": "bullets", "title": "Ranking: 3 functions", "bullets": ["*ROW_NUMBER*: 1, 2, 3, 4. Always unique.", "*RANK*: 1, 2, 2, 4. Ties share, then a gap.", "*DENSE_RANK*: 1, 2, 2, 3. Ties share, no gap."] },
+    { "type": "code", "title": "Top 3 salaries *per department*", "code": "SELECT *\nFROM (\n  SELECT name, dept, salary,\n         DENSE_RANK() OVER (\n           PARTITION BY dept\n           ORDER BY salary DESC\n         ) AS rnk\n  FROM employees\n) t\nWHERE rnk <= 3;", "note": "PARTITION BY = restart the ranking for each department." },
+    { "type": "code", "title": "Running *total*", "code": "SELECT order_date, amount,\n       SUM(amount) OVER (\n         ORDER BY order_date\n       ) AS running_total\nFROM orders;" },
+    { "type": "cta", "title": "Want the *full* version?", "keyword": "SQL", "offer": "the free *SQL cheat sheet* + my full interview pack" }
+  ]
+}

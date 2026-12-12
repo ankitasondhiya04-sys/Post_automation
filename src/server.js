@@ -1,0 +1,163 @@
+// datawithanki Studio: add a topic + details + time -> AI sample post -> you check & approve -> auto-published on time.
+require("./env");
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { chromium } = require("playwright");
+const db = require("./db");
+const { generate } = require("./generator");
+const { renderDeck, THEMES } = require("./render");
+const scheduler = require("./scheduler");
+
+const PORT = Number(process.env.PORT || 3000);
+const OUT = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "out");
+const PUBLIC_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
+const PASSWORD = process.env.STUDIO_PASSWORD || "";
+const OFFERS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config", "offers.json"), "utf8")).offers;
+const PILLARS = ["DE Fundamentals", "SQL & Python", "AI Automation", "Pipelines & Cloud", "Career & Interviews", "Build in Public"];
+const STATIC = path.join(__dirname, "..", "public");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".pdf": "application/pdf" };
+
+let browserP = chromium.launch();
+async function browser() {
+  let b = await browserP;
+  if (!b.isConnected()) b = await (browserP = chromium.launch());
+  return b;
+}
+
+async function makeSample(post, feedback) {
+  const offer = OFFERS.find((o) => o.id === post.offer_id);
+  const draft = await generate(post, offer, feedback);
+  return renderAndSave(post, draft);
+}
+
+async function renderAndSave(post, draft) {
+  // new render folder each time so Instagram never caches an old slide
+  const renderId = `${post.id}-${crypto.randomBytes(4).toString("hex")}`;
+  const r = await renderDeck({ id: renderId, title: draft.title, pillar: post.pillar, theme: post.theme, slides: draft.slides }, OUT, await browser());
+  const url = (f) => `${PUBLIC_URL}/out/${renderId}/${f}`;
+  const render = {
+    jpg_urls: r.files.jpg.map(url),
+    preview_urls: r.files.jpg.map((f) => `/out/${renderId}/${f}`),
+    pdf_url: `/out/${renderId}/${r.files.pdf}`,
+    pdf_path: path.join(r.dir, r.files.pdf),
+  };
+  return db.update(post.id, { draft, render, status: "ready", error: null });
+}
+
+const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+async function body(req) {
+  let s = "";
+  for await (const c of req) { s += c; if (s.length > 1e6) throw new Error("body too large"); }
+  return s ? JSON.parse(s) : {};
+}
+function authed(req) {
+  if (!PASSWORD) return true;
+  const h = req.headers.authorization || "";
+  const [, b64] = h.split(" ");
+  const pass = b64 ? Buffer.from(b64, "base64").toString().split(":").slice(1).join(":") : "";
+  return pass.length === PASSWORD.length && crypto.timingSafeEqual(Buffer.from(pass), Buffer.from(PASSWORD));
+}
+function serveFile(res, root, rel) {
+  const file = path.normalize(path.join(root, rel));
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: "not found" });
+  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+}
+
+async function api(req, res, url) {
+  const m = url.pathname.match(/^\/api\/posts\/([\w-]+)(?:\/(\w[\w-]*))?$/);
+  const id = m && m[1], action = m && m[2];
+
+  if (url.pathname === "/api/config")
+    return json(res, 200, {
+      offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
+      pillars: PILLARS, themes: Object.keys(THEMES),
+      dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
+      instagram: !!process.env.IG_ACCESS_TOKEN, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
+    });
+
+  if (url.pathname === "/api/posts" && req.method === "GET") return json(res, 200, db.all());
+
+  if (url.pathname === "/api/posts" && req.method === "POST") {
+    const b = await body(req);
+    if (!b.topic || !b.key_points) return json(res, 400, { error: "Topic and key points are required" });
+    if (!b.scheduled_at || isNaN(Date.parse(b.scheduled_at))) return json(res, 400, { error: "Pick a date and time" });
+    const post = db.insert({
+      id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
+      topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: "carousel",
+      key_points: b.key_points, extra_notes: b.extra_notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
+      offer_id: b.offer_id || "none", theme: b.theme || "night", scheduled_at: new Date(b.scheduled_at).toISOString(),
+    });
+    try { return json(res, 200, await makeSample(post)); }
+    catch (e) { return json(res, 200, db.update(post.id, { status: "draft", error: e.message })); }
+  }
+
+  if (!id) return json(res, 404, { error: "not found" });
+  const post = db.get(id);
+  if (!post) return json(res, 404, { error: "post not found" });
+
+  if (!action && req.method === "DELETE") { db.remove(id); return json(res, 200, { ok: true }); }
+
+  if (!action && req.method === "PUT") {
+    if (post.status === "published" || post.status === "publishing") return json(res, 409, { error: "Already published" });
+    const b = await body(req);
+    const fields = {};
+    for (const k of ["topic", "pillar", "key_points", "extra_notes", "platforms", "offer_id", "theme"]) if (k in b) fields[k] = b[k];
+    if (b.scheduled_at) fields.scheduled_at = new Date(b.scheduled_at).toISOString();
+    let p = db.update(id, { ...fields, status: post.status === "approved" ? "ready" : post.status }); // any edit needs re-approval
+    if (b.draft) p = await renderAndSave(p, b.draft);
+    else if ("theme" in b) p = await renderAndSave(p, p.draft);
+    return json(res, 200, p);
+  }
+
+  if (action === "regenerate" && req.method === "POST") {
+    if (post.status === "published") return json(res, 409, { error: "Already published" });
+    const b = await body(req);
+    const feedback = b.feedback && post.draft ? { text: b.feedback, previous: JSON.stringify(post.draft) } : null;
+    try { return json(res, 200, await makeSample(db.update(id, { status: "draft" }), feedback)); }
+    catch (e) { return json(res, 200, db.update(id, { status: "draft", error: e.message })); }
+  }
+
+  if (action === "approve" && req.method === "POST") {
+    if (!post.render) return json(res, 400, { error: "Generate the sample first" });
+    if (!["ready", "failed"].includes(post.status)) return json(res, 409, { error: `Can't approve a ${post.status} post` });
+    return json(res, 200, db.update(id, { status: "approved", error: null }));
+  }
+
+  if (action === "unapprove" && req.method === "POST") {
+    if (post.status !== "approved") return json(res, 409, { error: "Not approved" });
+    return json(res, 200, db.update(id, { status: "ready" }));
+  }
+
+  if (action === "publish-now" && req.method === "POST") {
+    if (!["approved", "ready", "failed"].includes(post.status) || !post.render) return json(res, 409, { error: "Approve the sample first" });
+    const p = db.update(id, { status: "approved", scheduled_at: new Date().toISOString() });
+    return json(res, 200, await scheduler.publishPost(p));
+  }
+
+  json(res, 404, { error: "not found" });
+}
+
+http
+  .createServer(async (req, res) => {
+    const url = new URL(req.url, "http://x");
+    try {
+      // Slide images must stay public: Instagram downloads them from this URL when publishing.
+      if (url.pathname.startsWith("/out/")) return serveFile(res, OUT, decodeURIComponent(url.pathname.slice(5)));
+      if (url.pathname === "/health") return json(res, 200, { ok: true });
+      if (!authed(req)) { res.writeHead(401, { "WWW-Authenticate": 'Basic realm="datawithanki studio"' }); return res.end("Login required"); }
+      if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+      return serveFile(res, STATIC, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
+    } catch (e) {
+      console.error(e);
+      json(res, 500, { error: e.message });
+    }
+  })
+  .listen(PORT, () => {
+    console.log(`datawithanki Studio on http://localhost:${PORT}  (public: ${PUBLIC_URL})`);
+    console.log(process.env.DRY_RUN !== "false" ? "DRY RUN: nothing will really be posted. Set DRY_RUN=false to go live." : "LIVE: approved posts will be published.");
+    if (!process.env.ANTHROPIC_API_KEY) console.log("No ANTHROPIC_API_KEY: using offline demo drafts.");
+    scheduler.start();
+  });

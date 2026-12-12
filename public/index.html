@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>datawithanki Studio</title>
+<style>
+  :root { --bg:#0B1220; --panel:#121B2E; --line:#22304D; --ink:#F4F6FB; --muted:#93A0BC; --accent:#2EE6A8; --warn:#FFB547; --bad:#FF6B6B; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
+  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--accent); }
+  .badges { display:flex; gap:6px; flex-wrap:wrap; }
+  .badge { font-size:12px; padding:4px 10px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .badge.on { color:var(--accent); border-color:var(--accent); } .badge.warn { color:var(--warn); border-color:var(--warn); }
+  main { max-width:1100px; margin:0 auto; padding:20px; display:grid; grid-template-columns: 380px 1fr; gap:20px; }
+  main > section { min-width: 0; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  h2 { font-size:15px; margin:0 0 14px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 6px; }
+  input, select, textarea { width:100%; background:#0E1626; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; font-size:14px; }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .checks { display:flex; gap:16px; font-size:14px; } .checks label { display:flex; gap:6px; align-items:center; margin:0; color:var(--ink); } .checks input { width:auto; }
+  button { background:var(--accent); color:#0B1220; border:0; border-radius:10px; padding:11px 16px; font-weight:700; font-size:14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button.danger { background:transparent; color:var(--bad); border:1px solid var(--bad); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .full { width:100%; margin-top:16px; }
+  .list { display:flex; flex-direction:column; gap:8px; margin-top:18px; }
+  .item { padding:12px; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+  .item:hover, .item.sel { border-color:var(--accent); }
+  .item .t { font-weight:600; font-size:14px; } .item .m { font-size:12px; color:var(--muted); margin-top:4px; display:flex; gap:8px; align-items:center; }
+  .st { font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; text-transform:uppercase; background:#22304D; }
+  .st.ready { background:#3a3112; color:var(--warn); } .st.approved { background:#0f3a2c; color:var(--accent); }
+  .st.published { background:#173055; color:#8db4ff; } .st.failed { background:#3d1717; color:var(--bad); }
+  .slides { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:8px; }
+  .slides img { height:360px; border-radius:10px; scroll-snap-align:start; border:1px solid var(--line); }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .err { color:var(--bad); font-size:13px; margin-top:10px; white-space:pre-wrap; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+  .empty { color:var(--muted); text-align:center; padding:60px 20px; }
+  a { color:var(--accent); }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>datawithanki <span>Studio</span></h1>
+  <div class="badges" id="badges"></div>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>New post</h2>
+      <form id="f">
+        <label>Topic</label>
+        <input name="topic" placeholder="SQL window functions" required>
+        <label>Your key points (one per line)</label>
+        <textarea name="key_points" required placeholder="ROW_NUMBER gives a unique rank per partition&#10;RANK leaves gaps after ties, DENSE_RANK doesn't&#10;Classic interview question: top 3 salaries per department"></textarea>
+        <label>Extra notes for the AI (optional)</label>
+        <input name="extra_notes" placeholder="Include a code example with an employees table">
+        <div class="row">
+          <div><label>Pillar</label><select name="pillar" id="pillar"></select></div>
+          <div><label>Look</label><select name="theme" id="theme"></select></div>
+        </div>
+        <label>Monetize with (Instagram CTA)</label>
+        <select name="offer_id" id="offer"></select>
+        <div class="hint" id="offerHint"></div>
+        <label>Post on</label>
+        <div class="checks">
+          <label><input type="checkbox" name="instagram" checked> Instagram</label>
+          <label><input type="checkbox" name="linkedin" checked> LinkedIn</label>
+        </div>
+        <label>Publish at (your local time)</label>
+        <input type="datetime-local" name="when" required>
+        <button class="full" id="createBtn">Create sample post</button>
+        <div class="err" id="createErr"></div>
+      </form>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="detail"><div class="card empty">Add a topic to get a sample post, or pick one from the list.</div></section>
+</main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let cfg, posts = [], selected = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "content-type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const toLocalInput = (iso) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+async function init() {
+  cfg = await api("/api/config");
+  $("#badges").innerHTML = [
+    cfg.dryRun ? `<span class="badge warn">Dry run: nothing is posted</span>` : `<span class="badge on">Live</span>`,
+    `<span class="badge ${cfg.ai ? "on" : "warn"}">${cfg.ai ? "Claude drafts" : "Demo drafts (no API key)"}</span>`,
+    `<span class="badge ${cfg.instagram ? "on" : ""}">Instagram ${cfg.instagram ? "connected" : "not connected"}</span>`,
+    `<span class="badge ${cfg.linkedin ? "on" : ""}">LinkedIn ${cfg.linkedin ? "connected" : "not connected"}</span>`,
+  ].join("");
+  $("#pillar").innerHTML = cfg.pillars.map((p) => `<option>${esc(p)}</option>`).join("");
+  $("#theme").innerHTML = cfg.themes.map((t) => `<option>${t}</option>`).join("");
+  $("#offer").innerHTML = cfg.offers.map((o) => `<option value="${o.id}">${esc(o.label)}</option>`).join("");
+  $("#offer").onchange = offerHint; offerHint();
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+  $("[name=when]").value = toLocalInput(d.toISOString());
+  await load();
+}
+function offerHint() {
+  const o = cfg.offers.find((x) => x.id === $("#offer").value);
+  $("#offerHint").textContent = o.ig_keyword ? `Last slide + caption: "Comment ${o.ig_keyword} and I'll DM you…". Set the same keyword in your ManyChat DM rule.` : "No sales CTA: a save / send / follow slide instead.";
+}
+
+async function load() {
+  posts = await api("/api/posts");
+  $("#list").innerHTML = posts.map((p) => `
+    <div class="item ${selected === p.id ? "sel" : ""}" data-id="${p.id}">
+      <div class="t">${esc(p.topic)}</div>
+      <div class="m"><span class="st ${p.status}">${p.status}</span>${fmt(p.scheduled_at)} · ${p.platforms.join(" + ")}</div>
+    </div>`).join("");
+  document.querySelectorAll(".item").forEach((el) => (el.onclick = () => show(el.dataset.id)));
+  if (selected) show(selected);
+}
+
+function show(id) {
+  selected = id;
+  document.querySelectorAll(".item").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+  const p = posts.find((x) => x.id === id);
+  if (!p) return ($("#detail").innerHTML = `<div class="card empty">Pick a post.</div>`);
+  const d = p.draft || {}, locked = ["published", "publishing"].includes(p.status);
+  $("#detail").innerHTML = `
+  <div class="card">
+    <div class="m" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="st ${p.status}">${p.status}</span>
+      <span style="color:var(--muted);font-size:13px">${p.status === "approved" ? "Will publish" : "Scheduled for"} ${fmt(p.scheduled_at)}</span></div>
+    <h2 style="color:var(--ink);text-transform:none;letter-spacing:0;font-size:20px">${esc(p.topic)}</h2>
+    ${p.render ? `<div class="slides">${p.render.preview_urls.map((u) => `<img src="${u}" loading="lazy">`).join("")}</div>
+      <div class="hint">${p.render.preview_urls.length} slides · <a href="${p.render.pdf_url}" target="_blank">LinkedIn PDF</a></div>` : `<div class="hint">No sample yet.</div>`}
+    ${p.error ? `<div class="err">${esc(p.error)}</div>` : ""}
+    ${p.result ? `<div class="hint">${Object.entries(p.result).map(([k, v]) => `${k}: ${v.permalink?.startsWith("http") ? `<a href="${v.permalink}" target="_blank">view post</a>` : esc(v.permalink)}`).join(" · ")}</div>` : ""}
+
+    ${p.draft ? `
+    <label>Instagram caption</label><textarea id="igc" ${locked ? "disabled" : ""} style="min-height:160px">${esc(d.ig_caption)}</textarea>
+    <label>Hashtags (max 5)</label><input id="igh" ${locked ? "disabled" : ""} value="${esc((d.ig_hashtags || []).join(" "))}">
+    <label>LinkedIn post</label><textarea id="lit" ${locked ? "disabled" : ""} style="min-height:200px">${esc(d.linkedin_text)}</textarea>
+    <label>LinkedIn PDF title</label><input id="lid" ${locked ? "disabled" : ""} value="${esc(d.linkedin_doc_title)}">
+    <details><summary>Edit slide text (JSON)</summary><textarea id="sj" ${locked ? "disabled" : ""} style="min-height:260px;font-family:monospace;font-size:12px">${esc(JSON.stringify(d.slides, null, 2))}</textarea></details>` : ""}
+
+    ${locked ? "" : `
+    <div class="row"><div><label>Publish at</label><input type="datetime-local" id="when" value="${toLocalInput(p.scheduled_at)}"></div>
+      <div><label>Look</label><select id="th">${cfg.themes.map((t) => `<option ${t === p.theme ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
+    <label>Not happy? Tell the AI what to change</label>
+    <input id="fb" placeholder="Make the hook punchier and add a code example">
+    <div class="actions">
+      ${p.status === "approved"
+        ? `<button class="ghost" data-a="unapprove">Unapprove</button>`
+        : `<button data-a="approve" ${p.render ? "" : "disabled"}>✓ Approve & schedule</button>`}
+      <button class="ghost" data-a="save">Save edits</button>
+      <button class="ghost" data-a="regenerate">↻ New sample</button>
+      <button class="ghost" data-a="publish-now" ${p.render ? "" : "disabled"}>Publish now</button>
+      <button class="danger" data-a="delete">Delete</button>
+    </div>
+    <div class="hint">Any edit puts the post back to "ready", so nothing goes out without your approval.</div>`}
+    <div class="err" id="dErr"></div>
+  </div>`;
+  document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => act(p, b.dataset.a, b)));
+}
+
+async function act(p, a, btn) {
+  const buttons = document.querySelectorAll("[data-a]");
+  buttons.forEach((b) => (b.disabled = true));
+  const old = btn.textContent;
+  btn.textContent = "Working…";
+  try {
+    if (a === "save") {
+      const draft = { ...p.draft, ig_caption: $("#igc").value, ig_hashtags: $("#igh").value.split(/\s+/).filter(Boolean).slice(0, 5), linkedin_text: $("#lit").value, linkedin_doc_title: $("#lid").value, slides: JSON.parse($("#sj").value) };
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { draft, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
+    } else if (a === "regenerate") {
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
+      await api(`/api/posts/${p.id}/regenerate`, { method: "POST", body: { feedback: $("#fb").value } });
+    } else if (a === "approve") {
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { scheduled_at: new Date($("#when").value).toISOString() } });
+      await api(`/api/posts/${p.id}/approve`, { method: "POST" });
+    } else if (a === "delete") {
+      if (!confirm("Delete this post?")) throw new Error("cancelled");
+      await api(`/api/posts/${p.id}`, { method: "DELETE" }); selected = null;
+    } else if (a === "publish-now") {
+      if (!confirm(cfg.dryRun ? "Dry run: this only simulates publishing. Continue?" : "Publish this to your accounts right now?")) throw new Error("cancelled");
+      await api(`/api/posts/${p.id}/publish-now`, { method: "POST" });
+    } else {
+      await api(`/api/posts/${p.id}/${a}`, { method: "POST" });
+    }
+    await load();
+  } catch (e) {
+    if (e.message !== "cancelled") $("#dErr").textContent = e.message;
+    btn.textContent = old; buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+$("#f").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target), btn = $("#createBtn");
+  btn.disabled = true; btn.textContent = "Writing your sample… (~30s)"; $("#createErr").textContent = "";
+  try {
+    const p = await api("/api/posts", { method: "POST", body: {
+      topic: f.get("topic"), key_points: f.get("key_points"), extra_notes: f.get("extra_notes"),
+      pillar: f.get("pillar"), theme: f.get("theme"), offer_id: f.get("offer_id"),
+      platforms: ["instagram", "linkedin"].filter((k) => f.get(k)), scheduled_at: new Date(f.get("when")).toISOString(),
+    } });
+    selected = p.id; e.target.topic.value = ""; e.target.key_points.value = ""; e.target.extra_notes.value = "";
+    await load();
+  } catch (err) { $("#createErr").textContent = err.message; }
+  btn.disabled = false; btn.textContent = "Create sample post";
+};
+setInterval(() => !document.querySelector("[data-a]:disabled") && load(), 30000);
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+# datawithanki Studio
+
+Post automation for the **@datawithanki** Data & AI channel.
+
+You add a **topic, your key points and a time** → the app writes a **sample post** (carousel slides, Instagram caption, LinkedIn text) → you **check, edit or regenerate it, then approve** → it is **published automatically at that time** to Instagram (carousel) and LinkedIn (PDF document post).
+
+Nothing is ever published without your approval, and any edit after approval sends the post back for approval.
+
+```
+ topic + key points + time + offer
+            │
+            ▼
+   Claude drafts slides + captions  ──►  renderer makes 1080×1350 JPEGs + PDF
+            │
+            ▼
+   You review in the Studio  ──  edit / "make the hook punchier" / approve
+            │
+            ▼
+   Scheduler (every minute)  ──►  Instagram carousel  +  LinkedIn PDF post
+```
+
+## Monetization is built in (Instagram first)
+
+Every post picks an **offer** from `config/offers.json`. The app then:
+
+- adds a **CTA slide** at the end: *"Comment SQL and I'll DM you the free SQL cheat sheet + my full interview pack"*
+- writes the **Instagram caption** around that keyword
+- writes a **soft LinkedIn CTA** instead (LinkedIn cuts reach for "comment X to get it" posts)
+
+| Offer | Stage | Instagram keyword |
+|---|---|---|
+| Free Data & AI Roadmap 2027 PDF | grows your email list | `ROADMAP` |
+| SQL for DE Interviews pack (₹299) | paid product | `SQL` |
+| 1:1 Topmate call (₹499) | service | `CALL` |
+| AI automation / pipeline projects | freelance | `AUTOMATE` |
+| No offer | pure reach | – |
+
+**To make the keyword actually deliver:** create a free ManyChat account (an official Meta partner), connect Instagram and add one *Comment → DM* rule per keyword using the `ig_dm_message` text from `offers.json`. Change the links and prices in `offers.json` to your real Topmate / Gumroad / website links.
+
+Suggested mix: about 2 value-only posts, 2 free-lead-magnet posts and 1 paid offer each week.
+
+## Run it on your computer
+
+Needs Node.js 22.5 or newer.
+
+```bash
+git clone https://github.com/ankitasondhiya04-sys/Post_automation.git
+cd Post_automation
+npm install
+npm run setup          # downloads Chromium for rendering slides
+cp .env.example .env   # then fill in what you have
+npm start              # open http://localhost:3000
+```
+
+With an empty `.env` it runs in **dry run + demo drafts** mode: you can create, preview, approve and "publish" posts and nothing leaves your machine. Add keys one by one:
+
+1. **`ANTHROPIC_API_KEY`** (console.anthropic.com): real AI drafts in your voice (`config/style-guide.md`).
+2. **Instagram**: switch @datawithanki to a Professional (Creator) account → developers.facebook.com → create an app → add *Instagram API with Instagram Login* → generate a token with `instagram_business_basic` and `instagram_business_content_publish` → put `IG_USER_ID` and `IG_ACCESS_TOKEN` in `.env`. The app refreshes the long-lived token weekly.
+3. **LinkedIn**: create a free "datawithanki" LinkedIn Page (the developer app must belong to a Page) → linkedin.com/developers → create an app → add *Share on LinkedIn* and *Sign In with LinkedIn using OpenID Connect* → generate a token with `w_member_social openid profile` → `LINKEDIN_ACCESS_TOKEN`. Tokens last 60 days, so regenerate them before they run out.
+4. Set **`PUBLIC_BASE_URL`** to an internet-reachable https address (Instagram downloads the slide images from there) and set **`STUDIO_PASSWORD`**.
+5. When a dry-run post looks right, set **`DRY_RUN=false`**.
+
+### Keeping it running (so posts go out when your laptop is off)
+
+The scheduler only runs while the app runs. Options:
+
+- **Small VPS** (Hetzner / DigitalOcean / AWS Lightsail, about €5/month): `docker compose up -d`.
+- **Railway or Render**: deploy from this repo with the Dockerfile and add a persistent volume at `/app/data`.
+- **Laptop + Cloudflare tunnel** for testing: `cloudflared tunnel --url http://localhost:3000` and use that URL as `PUBLIC_BASE_URL`.
+
+## Project layout
+
+```
+src/server.js            HTTP API + Studio screen + starts the scheduler
+src/generator.js         Claude prompt → slides + captions (demo mode without a key)
+src/render.js            slide JSON → PNG/JPEG (Instagram) + PDF (LinkedIn) with Playwright
+src/templates/slide.html the branded slide design (colours, fonts, layout)
+src/scheduler.js         every minute: publishes approved posts that are due
+src/publishers/          instagram.js (Graph API carousel), linkedin.js (PDF document post)
+src/db.js                SQLite (built into Node), stored in data/studio.db
+config/offers.json       your monetization offers + Instagram keywords
+config/style-guide.md    your voice and post rules, sent to the AI every time
+public/index.html        the Studio screen
+samples/                 example deck: npm run render:sample
+```
+
+## Safety rules this app follows
+
+- Publishing only through the official Instagram and LinkedIn APIs.
+- No auto-likes, auto-comments, auto-DMs or connection requests on LinkedIn (against LinkedIn's terms).
+- Instagram comment-to-DM only through Meta-approved tools (ManyChat).
+- Max 5 hashtags per Instagram post; Instagram's API allows up to 100 posts a day.
