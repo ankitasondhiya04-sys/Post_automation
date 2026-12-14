@@ -1,0 +1,44 @@
+{
+  "id": "sample-ai-agent-bad-data-en",
+  "title": "What if your AI agent trusts bad data?",
+  "pillar": "AI",
+  "theme": "night",
+  "language": "en",
+  "reel_style": "film",
+  "key_points": [
+    "AI agents don't just answer questions, they take actions: send messages, issue refunds, update records.",
+    "An agent makes its decisions using your data. If the data is wrong, it confidently does the wrong thing.",
+    "Example: the same customer saved twice, one record with an old address. The agent picks the old one and the order goes to the wrong place.",
+    "A chatbot with bad data gives a wrong answer. An agent with bad data takes a wrong action, again and again, without asking.",
+    "The fix: clean, checked data before AI touches it (no duplicates, latest values), plus a human approval for risky actions like refunds.",
+    "Data quality is now an AI skill."
+  ],
+  "slides": [
+    { "type": "cover", "kicker": "Data + AI", "title": "What if your AI agent trusts *bad data*?", "subtitle": "Why data quality is now an AI skill." },
+    { "type": "text", "title": "Chatbots answer. Agents *act*.", "body": "AI agents send messages, issue refunds and update records on their own." },
+    { "type": "text", "title": "One customer, *two* addresses", "body": "The agent picks the old record, and the order goes to the wrong place." },
+    { "type": "bullets", "title": "Fix the *data* first", "bullets": ["No duplicate customers", "Latest values only", "Human approval for refunds"] },
+    { "type": "cta", "title": "Want the *full* version?", "keyword": "ROADMAP", "offer": "my free *Data & AI Roadmap 2027* (PDF)" }
+  ],
+  "reel": {
+    "hook": "What if your AI *agent* trusts bad data?",
+    "hook_narration": "[curious] What if your AI agent... confidently does the wrong thing? [pause] Because of one bad row of data.",
+    "scenes": [
+      { "headline": "Chatbots *answer*. Agents *act*.", "lines": ["Send messages", "Issue refunds", "Update records"], "visual": "network", "labels": ["Your data", "AI agent", "Action"],
+        "narration": "[softly] Here's the thing. A chatbot just answers you. [excited] An AI agent actually does stuff. Sends messages, issues refunds, updates records... all on its own." },
+      { "headline": "It decides with *your data*", "lines": ["Wrong data in", "Wrong decision out"], "visual": "corrupt", "labels": ["customer", "address", "order"],
+        "narration": "[serious] And every decision it makes? It makes it using your data. So if the data is wrong... the agent is wrong too. Confidently." },
+      { "headline": "One customer. *Two* addresses.", "lines": ["Agent picks the old one"], "visual": "compare", "labels": ["Priya, new address", "Priya, old address"],
+        "narration": "[curious] Picture this. The same customer, saved twice. One copy still has her old address. [pause] [serious] The agent picks that one. And her order goes... to a place she doesn't even live anymore." },
+      { "headline": "Wrong answer vs wrong *action*", "lines": ["Again and again", "Without asking"], "visual": "none", "labels": [],
+        "narration": "[serious] And here's the scary part. A chatbot with bad data gives a wrong answer. An agent with bad data takes a wrong action. [pause] Again and again. Without asking anyone." },
+      { "headline": "Fix the *data* first", "visual": "checks", "labels": ["No duplicate customers", "Latest address only", "Not empty", "Human OK for refunds"],
+        "narration": "[excited] So the fix isn't a smarter model. It's cleaner data. Checks before AI touches it. No duplicates, latest values... [softly] and a human approval for risky stuff, like refunds." }
+    ],
+    "cta_narration": "[softly] Data quality is an AI skill now. Comment ROADMAP, and I'll send you my free Data and AI roadmap. Follow for more."
+  },
+  "ig_caption": "What if your AI agent confidently does the wrong thing?\n\nA chatbot with bad data gives a wrong answer. An AI agent with bad data takes a wrong action: the wrong refund, the wrong message, an order to an old address. Again and again, without asking.\n\n→ Clean, checked data before AI touches it\n→ No duplicates, latest values only\n→ A human approval for risky actions\n\nData quality is now an AI skill.\n\nComment ROADMAP and I'll DM you my free Data & AI Roadmap 2027 (PDF).",
+  "ig_hashtags": ["#datawithanki", "#aiagents", "#dataquality", "#dataengineering", "#genai"],
+  "linkedin_text": "What if your AI agent trusts bad data?\n\nA chatbot with bad data gives a wrong answer. An AI agent with bad data takes a wrong action: it sends the message, issues the refund, updates the record. Again and again, without asking.\n\nExample: the same customer saved twice, one record with an old address. The agent picks the old one, and the order goes to the wrong place.\n\nThe fix isn't a smarter model:\n• clean, checked data before AI touches it (no duplicates, latest values)\n• a human approval for risky actions like refunds\n\nData quality is now an AI skill.\n\nWhere would you put the human check in your AI workflows?\n\n#aiagents #dataquality #dataengineering",
+  "linkedin_doc_title": "What if your AI agent trusts bad data? A 5-slide guide"
+}

@@ -42,12 +42,16 @@
   .hint { font-size:12px; color:var(--muted); margin-top:6px; }
   .empty { color:var(--muted); text-align:center; padding:60px 20px; }
   a { color:var(--accent); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; margin-top:14px; }
+  .stats div { background:#0E1626; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:12px; color:var(--muted); }
+  .stats b { display:block; font-size:18px; color:var(--ink); }
+  .reel video { width:100%; max-width:320px; aspect-ratio:9/16; border-radius:14px; border:1px solid var(--line); background:#000; display:block; }
   details summary { cursor:pointer; color:var(--muted); font-size:13px; margin-top:14px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>datawithanki <span>Studio</span></h1>
+  <h1>datawithanki <span>Studio</span> <a href="/reels" style="font-size:13px;font-weight:600;margin-left:10px">Reel Studio →</a></h1>
   <div class="badges" id="badges"></div>
 </header>
 <main>
@@ -65,6 +69,14 @@
           <div><label>Pillar</label><select name="pillar" id="pillar"></select></div>
           <div><label>Look</label><select name="theme" id="theme"></select></div>
         </div>
+        <label>Instagram format</label>
+        <select name="format" id="format"><option value="reel">Reel: voice-over + animation</option><option value="both">Reel + carousel</option><option value="carousel">Carousel (slides)</option></select>
+        <label>Reel style</label>
+        <select name="reel_style" id="reelStyle"></select>
+        <div class="hint">Explainer: a step-by-step diagram with chapter labels (Question, Problem, Solution) and captions that light up word by word. Great for AI and data concepts or problem solving.</div>
+        <label>Language (voice, on-screen text, Instagram caption)</label>
+        <select name="language"><option value="en">English</option><option value="hi">Hindi (हिंदी)</option><option value="both">Both: one English + one Hindi post</option></select>
+        <div class="hint">LinkedIn text stays in English. With "Both", each language is its own post: approve each and give them different times.</div>
         <label>Monetize with (Instagram CTA)</label>
         <select name="offer_id" id="offer"></select>
         <div class="hint" id="offerHint"></div>
@@ -79,11 +91,19 @@
         <div class="err" id="createErr"></div>
       </form>
     </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Import a content calendar</h2>
+      <div class="hint">A CSV with <b>date, time, topic, key_points</b> (+ optional pillar, offer, platforms, theme, notes). Claude writes a sample for every row; each one still needs your approval. Example: <code>samples/content-calendar.csv</code></div>
+      <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:12px">
+      <div class="row" style="margin-top:10px"><button class="ghost" id="csvCheck" type="button">Check</button><button id="csvImport" type="button">Import + write samples</button></div>
+      <div class="hint" id="csvOut"></div><div class="err" id="csvErr"></div>
+    </div>
     <div class="list" id="list"></div>
   </section>
   <section id="detail"><div class="card empty">Add a topic to get a sample post, or pick one from the list.</div></section>
 </main>
 <script>
+const STYLE_NAMES = { explainer: "Explainer: interactive diagram", cinematic: "Cinematic: bold motion graphics", minimal: "Minimal: clean and calm", film: "Film: 3D scenes" };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let cfg, posts = [], selected = null;
@@ -102,31 +122,36 @@ async function init() {
   $("#badges").innerHTML = [
     cfg.dryRun ? `<span class="badge warn">Dry run: nothing is posted</span>` : `<span class="badge on">Live</span>`,
     `<span class="badge ${cfg.ai ? "on" : "warn"}">${cfg.ai ? "Claude drafts" : "Demo drafts (no API key)"}</span>`,
+    `<span class="badge ${cfg.voice !== "none" ? "on" : "warn"}">${cfg.voice === "none" ? "No voice (captions only)" : "Voice: " + cfg.voice}</span>`,
     `<span class="badge ${cfg.instagram ? "on" : ""}">Instagram ${cfg.instagram ? "connected" : "not connected"}</span>`,
     `<span class="badge ${cfg.linkedin ? "on" : ""}">LinkedIn ${cfg.linkedin ? "connected" : "not connected"}</span>`,
   ].join("");
   $("#pillar").innerHTML = cfg.pillars.map((p) => `<option>${esc(p)}</option>`).join("");
-  $("#theme").innerHTML = cfg.themes.map((t) => `<option>${t}</option>`).join("");
+  $("#reelStyle").innerHTML = cfg.reelStyles.map((s) => `<option value="${s}" ${s === cfg.defaultReelStyle ? "selected" : ""}>${STYLE_NAMES[s] || s}</option>`).join("");
+  $("#theme").innerHTML = cfg.themes.map((t) => `<option ${t === cfg.defaultTheme ? "selected" : ""}>${t}</option>`).join("");
   $("#offer").innerHTML = cfg.offers.map((o) => `<option value="${o.id}">${esc(o.label)}</option>`).join("");
   $("#offer").onchange = offerHint; offerHint();
   const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
   $("[name=when]").value = toLocalInput(d.toISOString());
   await load();
+  if (location.hash.length > 1) show(location.hash.slice(1)); // opened from Reel Studio
 }
 function offerHint() {
   const o = cfg.offers.find((x) => x.id === $("#offer").value);
   $("#offerHint").textContent = o.ig_keyword ? `Last slide + caption: "Comment ${o.ig_keyword} and I'll DM you…". Set the same keyword in your ManyChat DM rule.` : "No sales CTA: a save / send / follow slide instead.";
 }
 
-async function load() {
+async function load(poll) {
+  const before = JSON.stringify(posts.find((x) => x.id === selected) || null);
   posts = await api("/api/posts");
+  const changed = before !== JSON.stringify(posts.find((x) => x.id === selected) || null);
   $("#list").innerHTML = posts.map((p) => `
     <div class="item ${selected === p.id ? "sel" : ""}" data-id="${p.id}">
       <div class="t">${esc(p.topic)}</div>
-      <div class="m"><span class="st ${p.status}">${p.status}</span>${fmt(p.scheduled_at)} · ${p.platforms.join(" + ")}</div>
+      <div class="m"><span class="st ${p.status}">${p.status}</span>${fmt(p.scheduled_at)} · ${p.platforms.join(" + ")} · ${p.format} · ${(p.language || "en") === "hi" ? "हिंदी" : "EN"}${p.render?.reel?.status === "rendering" ? " (rendering…)" : ""}</div>
     </div>`).join("");
   document.querySelectorAll(".item").forEach((el) => (el.onclick = () => show(el.dataset.id)));
-  if (selected) show(selected);
+  if (selected && (!poll || changed)) show(selected);
 }
 
 function show(id) {
@@ -140,20 +165,34 @@ function show(id) {
     <div class="m" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="st ${p.status}">${p.status}</span>
       <span style="color:var(--muted);font-size:13px">${p.status === "approved" ? "Will publish" : "Scheduled for"} ${fmt(p.scheduled_at)}</span></div>
     <h2 style="color:var(--ink);text-transform:none;letter-spacing:0;font-size:20px">${esc(p.topic)}</h2>
-    ${p.render ? `<div class="slides">${p.render.preview_urls.map((u) => `<img src="${u}" loading="lazy">`).join("")}</div>
+    ${p.render?.reel ? (p.render.reel.status === "ready"
+      ? `<div class="reel"><video src="${p.render.reel.preview_url}" poster="${p.render.reel.preview_url.replace("reel.mp4", "reel-cover.jpg")}" controls playsinline></video>
+         <div class="hint">Reel · ${p.render.reel.seconds}s · ${p.render.reel.style} · voice: ${esc(p.render.reel.voice)} · <a href="${p.render.reel.preview_url}" download>download MP4</a></div></div>`
+      : p.render.reel.status === "failed" ? `<div class="err">Reel failed: ${esc(p.render.reel.error)}</div>`
+      : `<div class="hint" style="margin:10px 0">🎬 Rendering the Reel (voice + animation, 1-3 min)… this refreshes on its own.</div>`) : ""}
+    ${p.draft && p.format !== "carousel" && !locked ? voiceBox(p) : ""}
+    ${p.render && p.format !== "reel" ? `<div class="slides">${p.render.preview_urls.map((u) => `<img src="${u}" loading="lazy">`).join("")}</div>
       <div class="hint">${p.render.preview_urls.length} slides · <a href="${p.render.pdf_url}" target="_blank">LinkedIn PDF</a></div>` : `<div class="hint">No sample yet.</div>`}
     ${p.error ? `<div class="err">${esc(p.error)}</div>` : ""}
     ${p.result ? `<div class="hint">${Object.entries(p.result).map(([k, v]) => `${k}: ${v.permalink?.startsWith("http") ? `<a href="${v.permalink}" target="_blank">view post</a>` : esc(v.permalink)}`).join(" · ")}</div>` : ""}
+
+    ${p.insights ? `<div class="stats">${[["reach","Reach"],["views","Views"],["likes","Likes"],["comments","Comments"],["saved","Saves"],["shares","Shares"],["save_rate","Save+share %"]].filter(([k]) => p.insights[k] != null).map(([k, l]) => `<div><b>${p.insights[k]}</b>${l}</div>`).join("")}</div>
+      <div class="hint">Instagram stats from ${fmt(p.insights.checked_at)}</div>` : ""}
+    ${p.result?.instagram?.id && !p.result.instagram.id.startsWith("dry-run") ? `<div class="actions"><button class="ghost" data-a="insights">${p.insights ? "Refresh" : "Pull"} Instagram stats</button></div>` : ""}
 
     ${p.draft ? `
     <label>Instagram caption</label><textarea id="igc" ${locked ? "disabled" : ""} style="min-height:160px">${esc(d.ig_caption)}</textarea>
     <label>Hashtags (max 5)</label><input id="igh" ${locked ? "disabled" : ""} value="${esc((d.ig_hashtags || []).join(" "))}">
     <label>LinkedIn post</label><textarea id="lit" ${locked ? "disabled" : ""} style="min-height:200px">${esc(d.linkedin_text)}</textarea>
     <label>LinkedIn PDF title</label><input id="lid" ${locked ? "disabled" : ""} value="${esc(d.linkedin_doc_title)}">
+    <details><summary>Edit Reel script: narration + scenes (JSON)</summary><textarea id="rj" ${locked ? "disabled" : ""} style="min-height:260px;font-family:monospace;font-size:12px">${esc(JSON.stringify(d.reel || {}, null, 2))}</textarea></details>
     <details><summary>Edit slide text (JSON)</summary><textarea id="sj" ${locked ? "disabled" : ""} style="min-height:260px;font-family:monospace;font-size:12px">${esc(JSON.stringify(d.slides, null, 2))}</textarea></details>` : ""}
 
     ${locked ? "" : `
     <div class="row"><div><label>Publish at</label><input type="datetime-local" id="when" value="${toLocalInput(p.scheduled_at)}"></div>
+      <div><label>Language</label><select id="lg">${[["en", "English"], ["hi", "Hindi"]].map(([v, n]) => `<option value="${v}" ${v === (p.language || "en") ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div><label>Reel style</label><select id="rs">${cfg.reelStyles.map((s) => `<option value="${s}" ${s === (p.reel_style || cfg.defaultReelStyle) ? "selected" : ""}>${STYLE_NAMES[s] || s}</option>`).join("")}</select></div>
+      <div><label>Format</label><select id="fm">${cfg.formats.map((f) => `<option ${f === p.format ? "selected" : ""}>${f}</option>`).join("")}</select></div>
       <div><label>Look</label><select id="th">${cfg.themes.map((t) => `<option ${t === p.theme ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
     <label>Not happy? Tell the AI what to change</label>
     <input id="fb" placeholder="Make the hook punchier and add a code example">
@@ -170,6 +209,34 @@ function show(id) {
     <div class="err" id="dErr"></div>
   </div>`;
   document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => act(p, b.dataset.a, b)));
+  const up = $("#voUp"), rm = $("#voRm");
+  if (up) up.onclick = () => uploadVoice(p, $("#voFile").files[0], up);
+  if (rm) rm.onclick = () => uploadVoice(p, null, rm);
+}
+
+// Your own voice: record the script (or paste it into ElevenLabs v3, the [tags] become delivery), upload the audio.
+function voiceBox(p) {
+  const r = p.draft.reel || {}, vo = p.draft.voiceover;
+  const script = [r.hook_narration, ...(r.scenes || []).map((s) => s.narration), r.cta_narration].filter(Boolean).join("\n\n");
+  return `<div class="card" style="margin:12px 0;padding:12px">
+    <b>Your voice-over</b>
+    ${vo ? `<div class="hint">Using your recording: ${esc(vo.name)} · scenes and captions follow your voice. <button class="ghost" id="voRm">Remove</button></div>`
+         : `<div class="hint">Optional. Record this script yourself, or paste it into ElevenLabs (Eleven v3) with your cloned voice, then upload the audio. Scenes and captions are cut to your voice.</div>`}
+    <details><summary>Script to record</summary><textarea readonly style="min-height:180px">${esc(script)}</textarea></details>
+    <div class="row" style="align-items:center"><input type="file" id="voFile" accept="audio/*"><button id="voUp">${vo ? "Replace" : "Upload"} voice-over</button></div>
+  </div>`;
+}
+async function uploadVoice(p, file, btn) {
+  if (btn.id === "voUp" && !file) return ($("#dErr").textContent = "Pick an audio file first");
+  btn.disabled = true; btn.textContent = file ? "Uploading…" : "Removing…";
+  try {
+    const r = await fetch(`/api/posts/${p.id}/voiceover`, file
+      ? { method: "POST", headers: { "content-type": file.type || "audio/mpeg", "x-file-name": encodeURIComponent(file.name) }, body: file }
+      : { method: "DELETE" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    await load(); show(p.id);
+  } catch (e) { $("#dErr").textContent = e.message; btn.disabled = false; }
 }
 
 async function act(p, a, btn) {
@@ -179,10 +246,10 @@ async function act(p, a, btn) {
   btn.textContent = "Working…";
   try {
     if (a === "save") {
-      const draft = { ...p.draft, ig_caption: $("#igc").value, ig_hashtags: $("#igh").value.split(/\s+/).filter(Boolean).slice(0, 5), linkedin_text: $("#lit").value, linkedin_doc_title: $("#lid").value, slides: JSON.parse($("#sj").value) };
-      await api(`/api/posts/${p.id}`, { method: "PUT", body: { draft, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
+      const draft = { ...p.draft, ig_caption: $("#igc").value, ig_hashtags: $("#igh").value.split(/\s+/).filter(Boolean).slice(0, 5), linkedin_text: $("#lit").value, linkedin_doc_title: $("#lid").value, slides: JSON.parse($("#sj").value), reel: JSON.parse($("#rj").value || "{}") };
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { draft, format: $("#fm").value, theme: $("#th").value, reel_style: $("#rs").value, scheduled_at: new Date($("#when").value).toISOString() } });
     } else if (a === "regenerate") {
-      await api(`/api/posts/${p.id}`, { method: "PUT", body: { theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { format: $("#fm").value, language: $("#lg").value, reel_style: $("#rs").value, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
       await api(`/api/posts/${p.id}/regenerate`, { method: "POST", body: { feedback: $("#fb").value } });
     } else if (a === "approve") {
       await api(`/api/posts/${p.id}`, { method: "PUT", body: { scheduled_at: new Date($("#when").value).toISOString() } });
@@ -210,7 +277,7 @@ $("#f").onsubmit = async (e) => {
   try {
     const p = await api("/api/posts", { method: "POST", body: {
       topic: f.get("topic"), key_points: f.get("key_points"), extra_notes: f.get("extra_notes"),
-      pillar: f.get("pillar"), theme: f.get("theme"), offer_id: f.get("offer_id"),
+      pillar: f.get("pillar"), theme: f.get("theme"), offer_id: f.get("offer_id"), format: f.get("format"), language: f.get("language"), reel_style: f.get("reel_style"),
       platforms: ["instagram", "linkedin"].filter((k) => f.get(k)), scheduled_at: new Date(f.get("when")).toISOString(),
     } });
     selected = p.id; e.target.topic.value = ""; e.target.key_points.value = ""; e.target.extra_notes.value = "";
@@ -218,7 +285,27 @@ $("#f").onsubmit = async (e) => {
   } catch (err) { $("#createErr").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Create sample post";
 };
-setInterval(() => !document.querySelector("[data-a]:disabled") && load(), 30000);
+async function importCsv(check) {
+  const file = $("#csv").files[0];
+  $("#csvOut").textContent = ""; $("#csvErr").textContent = "";
+  if (!file) return ($("#csvErr").textContent = "Choose a CSV file first");
+  try {
+    const r = await api("/api/calendar/import", { method: "POST", body: { csv: await file.text(), check } });
+    $("#csvOut").innerHTML = `${check ? "Ready to import" : "Imported"} ${r.created.length} post(s) (times in ${esc(r.timezone)})` +
+      (r.skipped.length ? ` · skipped ${r.skipped.length} already in the Studio` : "") +
+      (check || !r.created.length ? "" : ". Samples are being written one by one; this list refreshes on its own.");
+    if (!check) await load();
+  } catch (e) { $("#csvErr").textContent = e.message; }
+}
+$("#csvCheck").onclick = () => importCsv(true);
+$("#csvImport").onclick = () => importCsv(false);
+// Poll every 5s while something is being written/rendered, else every 30s. The open post is only redrawn
+// when it actually changed, so typing and video playback aren't interrupted.
+let lastPoll = 0;
+setInterval(() => {
+  const busy = posts.some((p) => p.render?.reel?.status === "rendering" || (p.status === "draft" && !p.error));
+  if ((busy || Date.now() - lastPoll > 30000) && !document.querySelector("[data-a]:disabled")) { lastPoll = Date.now(); load(true); }
+}, 5000);
 init();
 </script>
 </body>

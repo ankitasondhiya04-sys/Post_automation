@@ -5,23 +5,118 @@ const fs = require("fs");
 const path = require("path");
 
 const STYLE = fs.readFileSync(path.join(__dirname, "..", "config", "style-guide.md"), "utf8");
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const Anthropic = require("@anthropic-ai/sdk");
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+const EFFORT = process.env.ANTHROPIC_EFFORT || "high"; // low | medium | high | xhigh | max
+// Tried in order when the main model keeps failing (rate limit, overload, outage).
+const FALLBACK_MODELS = (process.env.ANTHROPIC_FALLBACK_MODELS ?? "claude-sonnet-5-5").split(",").map((m) => m.trim()).filter(Boolean);
+const { withFallback } = require("./llm");
+const DEFAULT_REEL_STYLE = process.env.REEL_STYLE || "explainer";
 
-const SCHEMA = `Return ONLY a JSON object, no markdown fences:
-{
-  "title": "short internal title",
-  "slides": [
-    {"type":"cover","kicker":"2-4 words","title":"hook with *accent* words","subtitle":"one line promise"},
-    {"type":"bullets","title":"...","bullets":["...","..."],"note":"optional tip"},
-    {"type":"code","title":"...","code":"...","note":"optional"},
-    {"type":"text","title":"...","body":"...","note":"optional"}
-  ],
-  "ig_caption": "caption WITHOUT hashtags",
-  "ig_hashtags": ["#datawithanki", "..."],
-  "linkedin_text": "full LinkedIn post text",
-  "linkedin_doc_title": "title shown on the LinkedIn PDF, like 'SQL Window Functions: 8-slide cheat sheet'"
-}
-Do NOT include the final CTA slide; the app adds it. Use 5-8 slides.`;
+const VISUALS = ["pipeline", "network", "table", "chart", "terminal", "layers", "compare", "corrupt", "lineage", "checks", "none"];
+// "explainer" Reels: an interactive diagram per scene (templates/reel-explainer.html)
+const BEATS = ["overload", "split", "embed", "search", "flow", "acronym", "versus", "metric", "checklist", "big", "code"];
+const CHAPTERS = ["QUESTION", "PROBLEM", "WHY", "SOLUTION", "HOW", "EXAMPLE", "RECAP"];
+const str = { type: "string" };
+// Structured output: the API guarantees the reply matches this schema, so it always parses.
+const DRAFT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "slides", "reel", "ig_caption", "ig_hashtags", "linkedin_text", "linkedin_doc_title"],
+  properties: {
+    title: str,
+    slides: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false, required: ["type", "title"],
+        properties: { type: { type: "string", enum: ["cover", "bullets", "code", "text"] }, kicker: str, title: str, subtitle: str, bullets: { type: "array", items: str }, code: str, body: str, note: str },
+      },
+    },
+    reel: {
+      type: "object", additionalProperties: false, required: ["hook", "hook_narration", "scenes", "cta_narration"],
+      properties: {
+        hook: str,
+        hook_narration: str,
+        hook_label: str, series: str, steps: { type: "array", items: str }, // explainer style only
+        cta_narration: str,
+        scenes: {
+          type: "array",
+          items: {
+            type: "object", additionalProperties: false, required: ["headline", "narration", "visual"],
+            properties: {
+              headline: str, narration: str, lines: { type: "array", items: str }, code: str, visual: { type: "string", enum: VISUALS }, labels: { type: "array", items: str },
+              // explainer style only
+              chapter: { type: "string", enum: CHAPTERS }, beat: { type: "string", enum: BEATS }, term: str, step: { type: "integer" }, target: str, figures: { type: "array", items: str },
+            },
+          },
+        },
+      },
+    },
+    ig_caption: str,
+    ig_hashtags: { type: "array", items: str },
+    linkedin_text: str,
+    linkedin_doc_title: str,
+  },
+};
+
+const SCHEMA = `Return a JSON object with:
+- title: short internal title
+- slides: 5-8 carousel slides. type "cover" (kicker 2-4 words, title = hook with *accent* words, subtitle), "bullets" (title, bullets, optional note), "code" (title, code, optional note), "text" (title, body, optional note). Do NOT include the final CTA slide; the app adds it.
+- reel: a 30-50 second narrated, cinematic Instagram Reel that explains the same idea like a short explainer film. A voice reads the narration while the animation plays, so this is the main Instagram format.
+  - hook: max 6 words on screen in the first 2 seconds, taken from Ankita's key points.
+  - hook_narration: what the voice says over the hook, max 25 words, starting with a delivery cue. Pick the opening that fits THIS topic best (don't default to one pattern; vary it across posts):
+      problem story: "Imagine this..." a short, clearly hypothetical scene where something goes wrong (only if the key points give the story);
+      relatable pain: "You built the dashboard. Then someone asks why the numbers don't match.";
+      myth-buster: "Everyone thinks X. It's actually Y.";
+      bold claim from the key points;
+      "What if..." question (only sometimes).
+    Open a curiosity gap the Reel only closes at the end. Never a greeting, never "In this video".
+  - Structure, like a short explainer story: the problem (what goes wrong, felt by the viewer) -> the real issue behind it -> WHAT the concept is, in plain words -> WHY it matters -> HOW to do it right -> a one-line payoff. Around the middle, add a re-hook line ("But here's the part nobody tells you...", "Here's the thing..."). Then the CTA.
+  - narration (per scene): 1-3 short spoken sentences, 12-35 words, in Ankita's own voice (a woman talking to a friend over chai, first person is fine).
+    Sound HUMAN, not read-out: contractions (it's, you'd, don't), short fragments ("Nobody notices. Not for weeks."), rhetorical questions, "you know what happens next?", "here's the thing", "honestly". Explain it so a non-tech person gets it: one everyday picture per idea (a wrong address on a Swiggy order, a mixed-up phone number, a spoiled ingredient in a recipe), then the data word for it. No jargon without the plain meaning first. No lists of tool names.
+    Voice modulation: put delivery cues in square brackets right before the words they colour: [curious] (wondering, light), [serious] (slower, lower, for the consequence), [excited] (faster, for the fix or the payoff), [softly] (intimate aside), [whispers] (a secret, rarely), [pause] (a beat of silence before a reveal). Use 1-3 cues per scene and change mood across the Reel, like a storyteller: curious hook, serious stakes, [pause] before the twist, excited payoff. Use "..." for a trailing, dramatic pause.
+    Written for the ear: no symbols, no code read aloud, spell out "and". The on-screen headline/lines support the narration, they don't repeat it word for word. Same facts as the key points only, no invented numbers or stories.
+  - cta_narration: the spoken call to action, max 20 words, warm and casual ([softly] or [excited]) (use the offer's Instagram CTA if there is one, then "Follow for more.").
+  - scenes: 4-7 scenes, each ONE idea. headline max 7 words (*accent* allowed); lines: 0-3 short lines, max 8 words each; code: optional, max 6 lines.
+    visual picks the animated graphic behind the text: "pipeline" (data flowing source -> steps -> destination; give 3-4 labels), "network" (connected nodes, e.g. AI/agents), "table" (rows appearing, SQL/data), "chart" (bars growing; give 3-5 labels), "terminal" (code typing; use with code), "layers" (stacked levels, e.g. roles or a roadmap; give 3-4 labels), "compare" (2-3 side-by-side cards; give labels), "corrupt" (a table whose cells glitch into NULL/#ERR!; give 3 column names), "lineage" (a bad record flows downstream, then is traced back to its source; give 3-4 hops like App, Pipeline, Warehouse, Dashboard), "checks" (data-quality rules ticking, one fails and blocks bad data; give 3-4 short rules), "none".
+  - Do NOT add the CTA scene; the app adds it.
+- ig_caption (no hashtags), ig_hashtags, linkedin_text, linkedin_doc_title (like "SQL Window Functions: 8-slide cheat sheet").`;
+
+// The "explainer" Reel: an interactive, step-by-step diagram explainer (like a system-design breakdown), for AI and data topics.
+const EXPLAINER = `REEL STYLE: EXPLAINER (interactive diagram). Instead of a cinematic film, the Reel is a clean diagram that builds up step by step while Ankita explains, with a chapter label on screen. It works for two kinds of posts; pick what fits the key points:
+  - concept explainer (what is X, how does X work), or
+  - problem solving (a real problem -> why it happens -> the fix, step by step).
+Rules for reel (these replace the cinematic rules above where they differ):
+- hook: the opening question shown in a chat bubble, max 16 words, a concrete situation, e.g. an interview question ("500-page PDF, answer in 2 seconds. How?") or a real-life question ("Why does my chatbot make things up?"). Only use numbers that are in the key points or the topic.
+- hook_label: the small label above it, 1-3 words, e.g. "Interview question", "Real problem", "Ever wondered?" (in Hindi Reels, Hinglish in Latin letters is fine, e.g. "Interviewer ne poocha").
+- series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA IN 60s", "SYSTEM DESIGN".
+- steps: optional, 2-4 one-word steps of the main mechanism (e.g. ["Retrieve", "Augment", "Generate"] or ["Embed", "Store", "Search"]). They form a row of cards that lights up as the Reel goes; scenes say which one is active with step (0-based). Leave empty if the topic has no clear steps.
+- scenes: 5-8 scenes, fast like a real explainer (each narration 10-28 words; about 3 words a second). Order: QUESTION/PROBLEM first (make the viewer feel the problem), then SOLUTION and HOW (the concept, then its steps), then RECAP. End the last scene with an open follow-up question that makes people comment (e.g. "But what if the answer is split across two chunks? How would you fix it? Tell me in the comments."), using chapter QUESTION and beat big.
+- per scene: chapter (QUESTION | PROBLEM | WHY | SOLUTION | HOW | EXAMPLE | RECAP), headline (max 6 words, *accent* allowed), and beat, the diagram to animate:
+    "overload": a container filling up past its limit (AI context window, a server, a table). target = the container name; figures = ["<total>", "<limit>"] ONLY if both numbers are in the key points; lines[0] = the short warning shown when full.
+    "split": a document cut into pieces (chunking, partitioning, sharding). labels = [file name, small subtitle].
+    "embed": items turned into numbers and stored (embeddings, feature vectors, indexing). labels = 2-4 short items; target = the store (e.g. "Vector DB").
+    "search": a query goes into a store and the closest results come out (retrieval, semantic search, recommendations). labels = [query, result 1, result 2, result 3]; target = the store.
+    "flow": numbered steps that light up one by one (a pipeline, a process, an architecture). labels = 2-5 steps; lines = an optional short note per step.
+    "acronym": big letters revealed with their words (RAG, ETL, ACID, LLM). labels = the words, e.g. ["Retrieval", "Augmented", "Generation"]; lines[0] = a 1-2 word label above.
+    "versus": two columns, wrong vs right (keyword vs semantic, before vs after). labels = [left title, right title]; lines = 2-4 rows as "left | right".
+    "metric": a big before -> after (e.g. "500 pages" -> "3 pages"). figures = [before, after] ONLY from the key points; labels = optional captions under them; lines[0] = optional result chip.
+    "checklist": items ticking one by one (best practices, a recap). labels = 3-5 short items.
+    "big": one huge statement or question (a twist, a re-hook, the final question). headline = 1-4 words; lines = 1-2 short chips.
+    "code": a few lines of SQL/Python typing out. code = max 6 lines.
+  Vary the beats; don't use the same beat twice in a row. Use step on SOLUTION/HOW scenes when steps exist.
+- term: on the scene where a concept is first explained, the concept's name, shown as "THIS IS CALLED <term>" (e.g. "Chunks", "Embeddings", "Semantic search"). Explain the idea first, then name it. Max 3 terms per Reel.
+- labels, lines and headline are short and readable on a phone; the narration carries the explanation. visual: use "none".`;
+
+// Hindi Reels: spoken Hindi the way Indian data/tech creators actually talk (Hinglish), written for a Hindi voice.
+const HINDI = `LANGUAGE: HINDI. The Reel and the Instagram caption are in Hindi for an Indian audience. LinkedIn stays in English.
+- Talk like a friendly Indian tech creator: everyday spoken Hindi (bolchaal ki Hindi), NOT formal or textbook Hindi. Mix in the English tech words people actually say (data, AI, model, pipeline, dashboard, report, customer, prompt, agent, database). Never use heavy Sanskrit words like "आंकड़े" for data or "कृत्रिम बुद्धिमत्ता" for AI.
+- hook_narration, every scene narration and cta_narration: written ONLY in Devanagari, because a Hindi voice reads them. Write the English tech words in Devanagari too, the way they are pronounced: डेटा, एआई, मॉडल, पाइपलाइन, डैशबोर्ड, रिपोर्ट, कस्टमर, एजेंट, प्रॉम्प्ट. No Latin letters and no digits in narration (write numbers as Hindi words). Keep the [cue] tags in English exactly as they are ([curious], [serious], [pause], ...). End sentences with "।", "?" or "!". Use "..." for a dramatic pause.
+- Hooks in Hindi: pick what fits, like the English options: a problem story ("एक सीन सोचो..."), a relatable pain, a myth-buster ("सब सोचते हैं... लेकिन असल में..."), or sometimes "क्या हो अगर...". Same structure as English (problem, what, why, how, payoff) and a re-hook like "लेकिन असली twist यहाँ है..." written in Devanagari.
+- On-screen text (reel.hook, scene headline, lines, labels): short Hindi in Devanagari; a key English tech word may stay in English letters (e.g. "गलत *Data*, गलत फ़ैसला"). Labels for pipeline/lineage/checks visuals can be English words (App, Pipeline, Dashboard).
+- ig_caption: Hindi in Devanagari with English tech words, warm and short. ig_hashtags: mix of English and Hindi-audience tags (e.g. #datawithanki #dataengineering #aiinhindi #techhindi).
+- If there is an offer, keep the comment keyword in English capitals (e.g. "ROADMAP कमेंट करो") so everyone comments the same word.
+- slides (carousel) may stay in English.`;
 
 function buildPrompt(post, offer) {
   return `${STYLE}
@@ -39,8 +134,11 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 - Instagram caption CTA: "Comment ${offer.ig_keyword} and I'll DM you ${offer.slide_offer.replace(/\*/g, "")}."
 - LinkedIn CTA (use as written, near the end): "${offer.linkedin_cta}"` : "None. End Instagram with save/send, LinkedIn with a question."}
 
-${SCHEMA}`;
+${SCHEMA}${(post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? `\n\n${EXPLAINER}` : ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
 }
+
+// reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models
+const client = () => new Anthropic({ maxRetries: 0, timeout: 10 * 60 * 1000 });
 
 async function callClaude(prompt, feedback) {
   const messages = [{ role: "user", content: prompt }];
@@ -48,21 +146,46 @@ async function callClaude(prompt, feedback) {
     messages.push({ role: "assistant", content: feedback.previous });
     messages.push({ role: "user", content: `Revise it. Ankita's feedback: ${feedback.text}\n\nReturn the full JSON again.` });
   }
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error("Claude API: " + (j.error?.message || r.status));
-  const text = j.content.map((c) => c.text || "").join("");
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("Claude did not return JSON");
-  return JSON.parse(m[0]);
+  const api = client();
+  const { result: msg, model } = await withFallback([MODEL, ...FALLBACK_MODELS], (model, signal) =>
+    api.beta.messages
+    .stream({
+      model,
+      max_tokens: 32000,
+      thinking: { type: "adaptive" },
+      output_config: { effort: EFFORT, format: { type: "json_schema", schema: DRAFT_SCHEMA } },
+      // If a safety check ever declines a draft, the API retries it on a fallback model in the same call.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      messages,
+    }, { signal })
+    .finalMessage(),
+    { retries: Number(process.env.ANTHROPIC_RETRIES ?? 2), timeoutMs: Number(process.env.ANTHROPIC_TIMEOUT_S ?? 300) * 1000 });
+  if (msg.stop_reason === "refusal") throw new Error("Claude declined this topic. Try rewording the key points.");
+  if (msg.stop_reason === "max_tokens") throw new Error("Claude's draft was cut off. Try again with fewer key points.");
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const draft = JSON.parse(text);
+  if (model !== MODEL) draft._model = model; // shown so you know a fallback wrote it
+  return draft;
+}
+
+// offline explainer script: the key points build up as a checklist, one per scene, then a recap
+function demoExplainer(post, points) {
+  const short = (p) => {
+    let w = p.replace(/[.:;,]+$/, "").split(/\s+/);
+    if (w.length > 7) { w = w.slice(0, 7); while (w.length > 3 && /^(a|an|the|it|what|of|to|and|or|in|on|is|for|with|by)$/i.test(w.at(-1))) w.pop(); }
+    return w.join(" ");
+  };
+  const pts = points.slice(0, 5), labels = pts.map(short);
+  const hook = (post.extra_notes || "").match(/Hook idea:\s*(.+)/)?.[1]?.trim() || `${post.topic}?`.replace(/\?+$/, "?");
+  const chapter = (i) => (i === 0 ? "WHY" : i === pts.length - 1 ? "EXAMPLE" : "HOW");
+  return {
+    hook, hook_label: post.topic, series: "AI SIMPLIFIED",
+    scenes: [
+      ...pts.map((p, i) => ({ headline: labels[i], narration: p, chapter: chapter(i), beat: "checklist", labels: labels.slice(0, i + 1), lines: [], visual: "none" })),
+      { headline: "Quick recap", narration: `So: ${labels.join(", ")}.`, chapter: "RECAP", beat: "checklist", labels, lines: [], visual: "none" },
+    ],
+  };
 }
 
 function demoDraft(post, offer) {
@@ -81,6 +204,10 @@ function demoDraft(post, offer) {
     ig_hashtags: ["#datawithanki", "#dataengineering", "#sql", "#learndata"],
     linkedin_text: `${post.topic}, explained simply.\n\n${points.map((p) => "• " + p).join("\n")}\n\n${offer?.linkedin_cta || ""}\n\nWhat confused you most when you learned this?\n\n#dataengineering #datawithanki`,
     linkedin_doc_title: `${post.topic}: ${slides.length + 1}-slide guide`,
+    reel: (post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? demoExplainer(post, points) : {
+      hook: words.length > 6 ? words.slice(0, 5).join(" ") + "…" : post.topic,
+      scenes: points.slice(0, 5).map((p, i) => ({ headline: p.split(/[:.]/)[0].split(" ").slice(0, 7).join(" "), lines: p.includes(":") ? [p.split(":").slice(1).join(":").trim()] : [], visual: ["layers", "pipeline", "table", "chart", "network"][i % 5], labels: [] })),
+    },
     _demo: true,
   };
 }
@@ -95,9 +222,10 @@ async function generate(post, offer, feedback) {
   const draft = process.env.ANTHROPIC_API_KEY ? await callClaude(buildPrompt(post, offer), feedback) : demoDraft(post, offer);
   draft.slides = (draft.slides || []).filter((s) => s.type !== "cta").slice(0, 9);
   draft.slides.push(ctaSlide(offer));
+  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, 8);
   draft.ig_hashtags = (draft.ig_hashtags || []).slice(0, 5); // Instagram caps posts at 5 hashtags
   if (!draft.ig_hashtags.includes("#datawithanki")) draft.ig_hashtags.splice(4, 1, "#datawithanki");
   return draft;
 }
 
-module.exports = { generate, buildPrompt };
+module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE };

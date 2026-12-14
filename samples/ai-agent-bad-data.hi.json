@@ -1,0 +1,41 @@
+{
+  "id": "sample-ai-agent-bad-data-hi",
+  "title": "What if your AI agent trusts bad data? (Hindi)",
+  "pillar": "AI",
+  "theme": "night",
+  "language": "hi",
+  "reel_style": "film",
+  "key_points": [
+    "AI agents don't just answer questions, they take actions: send messages, issue refunds, update records.",
+    "An agent makes its decisions using your data. If the data is wrong, it confidently does the wrong thing.",
+    "Example: the same customer saved twice, one record with an old address. The agent picks the old one and the order goes to the wrong place.",
+    "A chatbot with bad data gives a wrong answer. An agent with bad data takes a wrong action, again and again, without asking.",
+    "The fix: clean, checked data before AI touches it (no duplicates, latest values), plus a human approval for risky actions like refunds.",
+    "Data quality is now an AI skill."
+  ],
+  "slides": [
+    { "type": "cover", "kicker": "Data + AI", "title": "What if your AI agent trusts *bad data*?", "subtitle": "Why data quality is now an AI skill." },
+    { "type": "cta", "title": "Want the *full* version?", "keyword": "ROADMAP", "offer": "my free *Data & AI Roadmap 2027* (PDF)" }
+  ],
+  "reel": {
+    "hook": "अगर AI *Agent* गलत Data पढ़ ले?",
+    "hook_narration": "[curious] सोचो... अगर आपका एआई एजेंट, पूरे भरोसे के साथ गलत काम कर दे? [pause] सिर्फ़ एक गलत डेटा की वजह से।",
+    "scenes": [
+      { "headline": "Chatbot *बताता* है, Agent *करता* है", "lines": ["मैसेज भेजना", "रिफ़ंड देना", "रिकॉर्ड अपडेट करना"], "visual": "network", "labels": ["Your data", "AI agent", "Action"],
+        "narration": "[softly] देखो, चैटबॉट बस जवाब देता है। [excited] लेकिन एआई एजेंट सच में काम करता है। मैसेज भेजना, रिफ़ंड देना, रिकॉर्ड अपडेट करना... सब खुद से।" },
+      { "headline": "फ़ैसला *आपके Data* से", "lines": ["गलत Data अंदर", "गलत फ़ैसला बाहर"], "visual": "corrupt", "labels": ["customer", "address", "order"],
+        "narration": "[serious] और हर फ़ैसला, वो आपके डेटा को देखकर लेता है। तो अगर डेटा गलत है... तो एजेंट भी गलत। और वो भी पूरे कॉन्फ़िडेंस के साथ।" },
+      { "headline": "एक Customer, *दो* Address", "lines": ["Agent ने पुराना उठा लिया"], "visual": "compare", "labels": ["Priya, new address", "Priya, old address"],
+        "narration": "[curious] एक सीन सोचो। एक ही कस्टमर, दो बार सेव है। एक रिकॉर्ड में उसका पुराना एड्रेस है। [pause] [serious] एजेंट वही उठा लेता है। और ऑर्डर चला जाता है... उस जगह, जहाँ वो अब रहती ही नहीं।" },
+      { "headline": "गलत जवाब vs गलत *Action*", "lines": ["बार-बार", "बिना पूछे"], "visual": "none", "labels": [],
+        "narration": "[serious] और असली डर वाली बात ये है। गलत डेटा वाला चैटबॉट, गलत जवाब देता है। लेकिन गलत डेटा वाला एजेंट, गलत काम करता है। [pause] बार बार। किसी से पूछे बिना।" },
+      { "headline": "पहले *Data* ठीक करो", "visual": "checks", "labels": ["No duplicate customers", "Latest address only", "Not empty", "Human OK for refunds"],
+        "narration": "[excited] तो सॉल्यूशन स्मार्ट मॉडल नहीं है। साफ़ डेटा है। एआई से पहले चेक्स लगाओ। डुप्लिकेट नहीं, लेटेस्ट वैल्यू... [softly] और रिफ़ंड जैसे रिस्की काम पर, इंसान की मंज़ूरी।" }
+    ],
+    "cta_narration": "[softly] डेटा क्वालिटी अब एक एआई स्किल है। नीचे रोडमैप कमेंट करो, मैं आपको अपना फ़्री डेटा और एआई रोडमैप भेज दूँगी। और फ़ॉलो कर लो।"
+  },
+  "ig_caption": "सोचो, अगर आपका AI agent पूरे भरोसे के साथ गलत काम कर दे?\n\nगलत data वाला chatbot गलत जवाब देता है। लेकिन गलत data वाला AI agent गलत action लेता है: गलत refund, गलत message, पुराने address पर order। बार-बार, बिना पूछे।\n\n→ AI से पहले data साफ़ और checked हो\n→ No duplicates, सिर्फ़ latest values\n→ Risky काम (जैसे refund) पर इंसान की मंज़ूरी\n\nData quality अब एक AI skill है।\n\nROADMAP कमेंट करो, मैं आपको अपना free Data & AI Roadmap 2027 (PDF) DM करूँगी।",
+  "ig_hashtags": ["#datawithanki", "#aiinhindi", "#aiagents", "#dataquality", "#techhindi"],
+  "linkedin_text": "What if your AI agent trusts bad data?\n\nA chatbot with bad data gives a wrong answer. An AI agent with bad data takes a wrong action, again and again, without asking.\n\nThe fix isn't a smarter model: clean, checked data before AI touches it, and a human approval for risky actions like refunds.\n\nData quality is now an AI skill.\n\n#aiagents #dataquality #dataengineering",
+  "linkedin_doc_title": "What if your AI agent trusts bad data?"
+}

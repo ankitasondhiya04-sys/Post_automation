@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- "Explainer" Reel, 1080x1920: an interactive diagram that builds up step by step while the voice explains.
+     Chapters (QUESTION -> PROBLEM -> SOLUTION -> HOW -> RECAP) are labelled on screen, a term card names the concept,
+     and karaoke captions follow the voice. Every frame is drawn by render(t) from the time alone (no CSS animations,
+     no Math.random), so the renderer can step through it frame by frame and the result is always the same. -->
+<style>
+  :root { --bg:{{bg}}; --panel:{{panel}}; --ink:{{ink}}; --muted:{{muted}}; --accent:{{accent}}; --accent2:{{accent2}}; --bad:#E5484D; --warn:#F59E0B;
+    --line:color-mix(in srgb, var(--ink) 14%, transparent); --soft:color-mix(in srgb, var(--ink) 6%, transparent); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1920px; overflow:hidden; }
+  body { background:var(--bg); font-family:"Inter","Inter Display",system-ui,sans-serif; color:var(--ink);
+    background-image:radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 1.6px, transparent 1.8px); background-size:40px 40px; }
+  .mono { font-family:"JetBrains Mono","Fira Code",ui-monospace,monospace,"Noto Sans Devanagari"; }
+  #glow { position:absolute; left:-200px; right:-200px; top:300px; height:1200px; pointer-events:none; }
+  .hdr { position:absolute; top:190px; left:70px; right:70px; display:flex; justify-content:space-between; align-items:center; font-size:26px; letter-spacing:.32em; text-transform:uppercase; }
+  .hdr b { font-weight:700; } .hdr span { color:var(--muted); }
+  .segs { position:absolute; top:244px; left:70px; right:70px; display:flex; gap:12px; }
+  .seg { flex:1; height:6px; border-radius:6px; background:var(--line); overflow:hidden; } .seg i { display:block; height:100%; width:0; background:var(--ink); }
+  .pill { position:absolute; top:290px; left:70px; display:inline-flex; align-items:center; gap:14px; padding:12px 26px; border-radius:99px; border:2px solid var(--c); color:var(--c);
+    background:color-mix(in srgb, var(--c) 9%, var(--bg)); font-size:25px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; }
+  .pill i { width:13px; height:13px; border-radius:50%; background:var(--c); }
+  #ttl { position:absolute; top:372px; left:70px; right:70px; font-family:"Inter Display","Inter",sans-serif; font-size:56px; font-weight:850; letter-spacing:-.02em; line-height:1.1; }
+  #ttl .acc { color:var(--accent); }
+  #steps { position:absolute; top:520px; left:60px; right:60px; display:flex; gap:16px; }
+  .st { flex:1; display:flex; align-items:center; gap:16px; padding:18px 20px; border-radius:20px; border:2px dashed var(--line); background:color-mix(in srgb, var(--panel) 70%, transparent); }
+  .st .l { flex:none; width:52px; height:52px; border-radius:50%; display:grid; place-items:center; border:2px solid var(--line); font-weight:800; font-size:26px; color:var(--muted); }
+  .st .n { font-size:24px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); line-height:1.15; }
+  .st.on { border-style:solid; border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .st.on .l { background:var(--accent); border-color:var(--accent); color:var(--panel); } .st.on .n { color:var(--ink); }
+  .st.now { box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 18px 50px color-mix(in srgb, var(--accent) 25%, transparent); }
+  #stage { position:absolute; left:60px; right:60px; top:480px; height:740px; }
+  #stage.withsteps { top:650px; height:570px; }
+  .card { background:var(--panel); border:2px solid var(--line); border-radius:26px; box-shadow:0 22px 60px color-mix(in srgb, var(--ink) 9%, transparent); }
+  .dash { border-style:dashed; }
+  .lab { font-size:24px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .sk { height:16px; border-radius:8px; background:var(--soft); margin:14px 0; }
+  .abs { position:absolute; }
+  /* term card: "THIS IS CALLED  Chunks" */
+  #term { position:absolute; left:50%; top:1245px; transform:translateX(-50%); text-align:center; padding:22px 54px 26px; border-radius:26px; border:3px solid var(--accent);
+    background:var(--panel); box-shadow:0 0 0 8px color-mix(in srgb, var(--accent) 14%, transparent), 0 26px 70px color-mix(in srgb, var(--accent) 30%, transparent); white-space:nowrap; }
+  #term .k { font-size:24px; letter-spacing:.3em; color:var(--muted); text-transform:uppercase; }
+  #term .v { font-family:"Inter Display","Inter",sans-serif; font-size:78px; font-weight:900; color:var(--accent); letter-spacing:-.02em; line-height:1.1; }
+  /* karaoke captions */
+  .cap { position:absolute; left:60px; right:60px; top:1445px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:800; font-size:60px; line-height:1.18; letter-spacing:-.01em; }
+  .cap span { display:inline-block; margin:0 .13em; color:color-mix(in srgb, var(--ink) 30%, transparent); }
+  .cap span.said { color:var(--ink); }
+  .cap span.on { color:var(--accent); }
+  /* widgets */
+  .bubble { font-size:44px; line-height:1.3; padding:30px 36px; font-weight:600; min-height:120px; }
+  .caret { display:inline-block; width:4px; height:1em; vertical-align:-.12em; background:var(--accent); margin-left:4px; }
+  .av { width:92px; height:92px; border-radius:50%; border:2px solid var(--line); background:var(--panel); display:grid; place-items:center; }
+  .tile { border-radius:12px; border:2px solid color-mix(in srgb, var(--accent2) 55%, transparent); background:color-mix(in srgb, var(--accent2) 10%, var(--panel)); padding:10px; }
+  .tile .sk { height:8px; margin:7px 0; background:color-mix(in srgb, var(--accent2) 30%, transparent); }
+  .vec { font-size:24px; padding:6px 12px; border-radius:10px; border:2px solid var(--accent); color:var(--accent); background:var(--panel); white-space:nowrap; }
+  .big { font-family:"Inter Display","Inter",sans-serif; font-weight:900; letter-spacing:-.03em; }
+  .chipx { display:inline-block; padding:14px 26px; border-radius:99px; border:2px solid var(--line); background:var(--panel); font-size:30px; font-weight:600; }
+  .row { display:flex; align-items:center; gap:20px; }
+  .ok { color:var(--accent); } .no { color:var(--bad); }
+  .term-pre { font-size:34px; line-height:1.5; padding:30px 34px; white-space:pre-wrap; min-height:300px; }
+  .kw { color:var(--accent); font-weight:700; } .fn { color:var(--accent2); }
+  body.dark .card { box-shadow:0 26px 70px rgba(0,0,0,.45); }
+</style></head>
+<body>
+<div id="glow"></div>
+<div class="hdr mono"><b id="series"></b><span>{{handle}}</span></div>
+<div class="segs" id="segs"></div>
+<div class="pill mono" id="pill"><i></i><span></span></div>
+<div id="ttl"></div>
+<div id="steps"></div>
+<div id="stage"></div>
+<div id="term"><div class="k mono"></div><div class="v"></div></div>
+<div class="cap" id="cap"></div>
+<script>
+const REEL = {{data}};
+const HI = REEL.lang === "hi";
+const C = getComputedStyle(document.documentElement);
+const col = (n) => C.getPropertyValue("--" + n).trim();
+const ACC = col("accent"), ACC2 = col("accent2"), BG = col("bg"), BAD = "#E5484D", WARN = "#F59E0B";
+const LIGHT = (() => { const h = BG.replace("#", ""); const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; })();
+if (!LIGHT) document.body.classList.add("dark");
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeBack = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const accent = (s = "") => esc(s).replace(/\*(.+?)\*/g, '<span class="acc">$1</span>');
+const plain = (s = "") => String(s).replace(/\*/g, "");
+const hr = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }; // deterministic "random"
+const $ = (q, el = document) => el.querySelector(q);
+const $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const num = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
+
+// ---- icons (inline SVG, so nothing depends on installed emoji fonts) -------------------
+const ICON = {
+  user: `<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>`,
+  spark: `<svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>`,
+  doc: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/></svg>`,
+  cut: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="${BAD}" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>`,
+  bolt: `<svg width="90" height="90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>`,
+  check: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>`,
+  cross: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  arrow: `<svg width="80" height="60" viewBox="0 0 40 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M2 12h34M28 4l8 8-8 8"/></svg>`,
+};
+const cylinder = (label) => `<svg width="340" height="300" viewBox="0 0 340 300" class="cyl">
+  <path d="M20 50 v190 a150 40 0 0 0 300 0 v-190" fill="color-mix(in srgb, ${ACC2} 9%, ${col("panel")})" stroke="${ACC2}" stroke-width="3"/>
+  <ellipse cx="170" cy="50" rx="150" ry="40" fill="${col("panel")}" stroke="${ACC2}" stroke-width="3"/>
+  <path d="M20 115 a150 40 0 0 0 300 0 M20 180 a150 40 0 0 0 300 0" fill="none" stroke="${ACC2}" stroke-opacity=".35" stroke-width="2"/>
+  <text x="170" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="20" letter-spacing="3" fill="${ACC2}">${esc(String(label).toUpperCase())}</text></svg>`;
+
+// ---- chapters ----------------------------------------------------------------------------
+const CH = { QUESTION: ACC2, PROBLEM: BAD, WHY: WARN, SOLUTION: ACC, HOW: ACC, EXAMPLE: ACC2, RECAP: ACC, CTA: ACC };
+const chOf = (s) => String(s.chapter || "SOLUTION").toUpperCase();
+
+// ---- timeline ----------------------------------------------------------------------------
+const scenes = [
+  { kind: "hook", chapter: REEL.hook_chapter || "QUESTION", beat: "ask", question: REEL.hook, label: REEL.hook_label },
+  ...REEL.scenes.map((s) => ({ kind: "point", ...s })),
+  { kind: "cta", chapter: "CTA", beat: "cta", ...REEL.cta },
+];
+(REEL.timing || []).forEach((tm, i) => scenes[i] && Object.assign(scenes[i], tm));
+for (const s of scenes) {
+  if (s.dur) continue;
+  const n = plain(s.narration || s.headline || s.question || "").split(/\s+/).length;
+  s.dur = s.kind === "cta" ? 4.5 : clamp(2.5 + n * 0.32, 3.2, 9);
+}
+let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
+window.TOTAL = acc; window.STARTS = scenes.map((s) => s.start);
+// progress segments: one per chapter run (QUESTION | PROBLEM | SOLUTION ...), like episodes of a story
+const runs = []; scenes.forEach((s, i) => { const c = chOf(s); if (!runs.length || runs.at(-1).c !== c) runs.push({ c, from: i, to: i }); else runs.at(-1).to = i; });
+$("#segs").innerHTML = runs.map(() => "<div class=seg><i></i></div>").join("");
+$("#series").textContent = REEL.series || "DATA WITH ANKI";
+const STEPS = (REEL.steps || []).filter(Boolean).slice(0, 4);
+const INITIALS = STEPS.map((n) => plain(n).trim()[0]?.toUpperCase() || ""), UNIQUE = new Set(INITIALS).size === INITIALS.length;
+$("#steps").innerHTML = STEPS.map((n, k) => `<div class="st"><div class="l">${esc(UNIQUE ? INITIALS[k] : k + 1)}</div><div class="n mono">${esc(plain(n))}</div></div>`).join("");
+
+// ---- widgets: each returns { html, tick(lt, s) } ------------------------------------------
+const W = {};
+const sp = (s) => clamp(s.dur / 6, 0.75, 1.6); // slower scenes = slower builds
+
+W.ask = (s) => ({
+  html: `<div class="row abs" style="left:0;right:0;top:0;align-items:flex-start">
+      <div class="av" style="color:var(--muted)">${ICON.user}</div>
+      <div style="flex:1"><div class="lab mono" style="color:${WARN};margin:6px 0 14px">${esc(s.label || (HI ? "सवाल" : "Quick question"))}</div>
+      <div class="card bubble" data-in=".1"><span id="typed"></span><span class="caret"></span></div></div></div>
+    <div class="card abs" data-in=".9" style="left:150px;right:0;top:330px;padding:30px 34px">
+      <div class="row" style="color:${ACC}">${ICON.spark}<b style="font-size:34px;color:var(--ink)">AI</b><span class="lab mono" style="margin-left:auto" id="thk"></span></div>
+      <div class="sk" style="width:86%;margin-top:26px"></div><div class="sk" style="width:64%"></div><div class="sk" style="width:74%"></div>
+      <svg width="120" height="120" viewBox="0 0 120 120" class="abs" style="right:34px;bottom:26px"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="10"/>
+        <circle id="ring" cx="60" cy="60" r="46" fill="none" stroke="${WARN}" stroke-width="10" stroke-linecap="round" stroke-dasharray="289" transform="rotate(-90 60 60)"/></svg></div>`,
+  tick(lt) {
+    const q = plain(s.question || ""), n = Math.floor(clamp((lt - 0.15) * 48, 0, q.length));
+    $("#typed").textContent = q.slice(0, n);
+    $(".caret").style.opacity = n < q.length || Math.floor(lt * 2.4) % 2 ? 1 : 0;
+    const t = Math.max(0, lt - 1.1);
+    $("#thk").textContent = (HI ? "soch raha hai… " : "thinking… ") + t.toFixed(1) + "s";
+    $("#ring").setAttribute("stroke-dashoffset", 289 * (1 - ((t * 0.55) % 1)));
+    $("#ring").setAttribute("transform", `rotate(${-90 + t * 140} 60 60)`);
+  },
+});
+
+W.overload = (s) => {
+  const cap = 24, [a, b] = (s.figures || []).map(num), haveNums = a != null && b != null && a > b;
+  const slots = Array.from({ length: cap }, (_, k) => `<div class="tile ov" style="height:78px"><div class="sk" style="width:80%"></div><div class="sk" style="width:55%"></div></div>`).join("");
+  const extra = Array.from({ length: 6 }, (_, k) => `<div class="tile ex abs" style="width:120px;height:78px;left:${-40 + hr(k) * 60}px;top:${200 + k * 22}px"><div class="sk"></div></div>`).join("");
+  return {
+    html: `<div class="card abs" id="box" style="left:150px;right:0;top:20px;padding:26px">
+        <div class="row" style="margin-bottom:22px"><span style="color:${ACC}">${ICON.spark}</span><b class="mono" style="font-size:28px;letter-spacing:.1em">${esc(plain(s.target || "AI"))}</b>
+        <b class="mono" id="cnt" style="margin-left:auto;font-size:34px;color:${WARN}"></b></div>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">${slots}</div>
+        <div class="mono" id="full" style="margin-top:20px;font-size:26px;letter-spacing:.2em;color:${BAD};font-weight:700"></div></div>
+      <div class="abs" style="left:0;top:40px;width:150px;height:520px">${extra}
+        <div class="card abs" style="left:-10px;top:40px;width:130px;height:170px;padding:16px;color:var(--muted)">${ICON.doc}<div class="sk"></div><div class="sk"></div></div>
+        <div class="abs mono" id="left" style="left:-10px;top:230px;width:150px;text-align:center"></div></div>`,
+    tick(lt) {
+      const f = easeIO((lt - 0.3) / (2.6 * sp(s))), n = Math.floor(f * cap), full = f >= 1;
+      $$(".ov").forEach((el, k) => { const p = clamp(f * cap - k); el.style.opacity = p; el.style.transform = `translateX(${(1 - easeOut(p)) * -260}px) scale(${0.6 + 0.4 * easeOut(p)})`; });
+      $$(".ex").forEach((el, k) => {
+        const p = clamp((lt - 0.3 - 2.6 * sp(s) - k * 0.28) / 0.5), bounce = Math.sin(p * Math.PI) * 60;
+        el.style.opacity = p > 0 ? 1 - p * 0.35 : 0; el.style.transform = `translate(${p * 110 - bounce * 0.3}px, ${-bounce}px) rotate(${(hr(k + 9) - 0.5) * 30 * p}deg)`;
+        el.style.borderColor = BAD;
+      });
+      const box = $("#box");
+      box.style.borderColor = full ? BAD : `color-mix(in srgb, ${WARN} ${Math.round(f * 100)}%, var(--line))`;
+      box.style.transform = full ? `translateX(${Math.sin(lt * 40) * 4 * clamp(1 - (lt - 0.3 - 2.6 * sp(s)) / 0.6)}px)` : "";
+      $("#cnt").textContent = haveNums ? `${Math.round(f * b)} / ${b}` : full ? "FULL" : "";
+      $("#cnt").style.color = full ? BAD : WARN;
+      $("#full").textContent = full ? (s.lines?.[0] ? plain(s.lines[0]) : HI ? "● LIMIT FULL" : "● LIMIT REACHED") : "";
+      $("#left").innerHTML = haveNums && full ? `<b style="font-size:44px">${a - b}</b><div class="lab" style="font-size:18px">${HI ? "baaki" : "left out"}</div>` : "";
+    },
+  };
+};
+
+W.split = (s) => {
+  const cols = 4, rows = 3, cells = Array.from({ length: cols * rows }, (_, k) =>
+    `<div class="pc" style="position:relative;padding:14px 14px 8px"><div class="sk" style="width:${60 + hr(k) * 35}%;height:10px;margin:8px 0"></div><div class="sk" style="width:${45 + hr(k + 3) * 45}%;height:10px;margin:8px 0"></div><div class="sk" style="width:${55 + hr(k + 7) * 30}%;height:10px;margin:8px 0"></div><span class="mono tg abs" style="right:10px;bottom:6px;font-size:18px;color:${ACC}">#${k + 1}</span></div>`).join("");
+  return {
+    html: `<div class="card abs" id="doc" style="left:30px;right:30px;top:10px;padding:22px">
+        <div class="row lab mono" style="margin-bottom:12px;color:var(--ink)">${ICON.doc}<span>${esc(plain(s.labels?.[0] || "document.pdf"))}</span><span style="margin-left:auto;color:var(--muted)">${esc(plain(s.labels?.[1] || ""))}</span></div>
+        <div id="grid" style="display:grid;grid-template-columns:repeat(${cols},1fr)">${cells}</div>
+        <div id="cuts" class="abs" style="left:22px;right:22px;top:76px;bottom:22px;pointer-events:none"></div></div>
+      <div class="abs" id="sc" style="left:0;top:0">${ICON.cut}</div>`,
+    tick(lt) {
+      const g = $("#grid"), cuts = $("#cuts"), W0 = cuts.clientWidth, H0 = cuts.clientHeight;
+      const lines = [...Array.from({ length: rows - 1 }, (_, k) => ({ h: 1, at: (k + 1) / rows })), ...Array.from({ length: cols - 1 }, (_, k) => ({ h: 0, at: (k + 1) / cols }))];
+      const per = 0.42 * sp(s), t0 = 0.4, sep = easeBack((lt - t0 - lines.length * per - 0.1) / 0.6);
+      cuts.innerHTML = lines.map((L, k) => { const p = easeIO((lt - t0 - k * per) / per); return L.h
+        ? `<div class="abs" style="left:0;top:${L.at * H0}px;width:${p * 100}%;border-top:4px dashed ${ACC}"></div>`
+        : `<div class="abs" style="top:0;left:${L.at * W0}px;height:${p * 100}%;border-left:4px dashed ${ACC}"></div>`; }).join("");
+      cuts.style.opacity = 1 - clamp(sep * 1.5);
+      const k = clamp(Math.floor((lt - t0) / per), 0, lines.length - 1), L = lines[k], p = easeIO((lt - t0 - k * per) / per);
+      const doc = $("#doc"), dx = doc.offsetLeft + 22, dy = doc.offsetTop + 76;
+      const [x, y] = L.h ? [dx + p * W0, dy + L.at * H0] : [dx + L.at * W0, dy + p * H0];
+      const sc = $("#sc"); sc.style.transform = `translate(${x - 32}px, ${y - 32}px) rotate(${L.h ? 0 : 90}deg)`; sc.style.opacity = lt < t0 ? 0 : 1 - clamp(sep * 2);
+      g.style.gap = `${sep * 16}px`;
+      $$(".pc").forEach((el, j) => { el.style.borderRadius = "12px"; el.style.border = `2px solid color-mix(in srgb, ${ACC} ${Math.round(clamp(sep) * 70)}%, transparent)`;
+        el.style.background = `color-mix(in srgb, ${ACC} ${Math.round(clamp(sep) * 8)}%, transparent)`; el.style.transform = `scale(${1 - 0.03 * clamp(sep)})`; });
+      $$(".tg").forEach((el) => (el.style.opacity = clamp(sep)));
+    },
+  };
+};
+
+W.embed = (s) => {
+  const items = (s.labels?.length ? s.labels : ["Chunk 1", "Chunk 2", "Chunk 3", "Chunk 4"]).slice(0, 4);
+  const vec = (k) => `[${(hr(k) * 2 - 1).toFixed(1)}, ${(hr(k + 5) * 2 - 1).toFixed(1)}, …]`;
+  const w = 225, gap = (960 - items.length * w) / (items.length + 1), x = (k) => gap + k * (w + gap);
+  return {
+    // each card keeps its numbers; a copy of the numbers flies into the database
+    html: items.map((t, k) => `<div class="card abs it" style="left:${x(k)}px;top:0;width:${w}px;padding:18px;text-align:center">
+        <div style="font-size:32px;font-weight:800;line-height:1.15">${esc(plain(t))}</div><div class="sk" style="width:80%;height:10px;margin:14px auto 0"></div>
+        <div class="vec mono" style="margin-top:14px;font-size:19px">${vec(k)}</div></div>
+        <div class="vec mono abs fly" style="left:${x(k) + 12}px;top:120px;font-size:19px">${vec(k)}</div>`).join("") +
+      `<div class="abs" id="db" style="left:310px;top:250px">${cylinder(plain(s.target || "Vector DB"))}</div>
+       <div class="abs mono" id="dots" style="left:350px;top:345px;width:260px;display:flex;flex-direction:column;gap:8px;align-items:center"></div>`,
+    tick(lt) {
+      const q = sp(s), fly0 = 1.9 * q;
+      $$(".it").forEach((el, k) => {
+        const inP = easeBack((lt - 0.15 - k * 0.12) / 0.5), v = el.querySelector(".vec"), vp = (lt - 0.8 * q - k * 0.2) / 0.35;
+        el.style.opacity = easeOut((lt - 0.15 - k * 0.12) / 0.4); el.style.transform = `translateY(${(1 - inP) * 40}px)`;
+        v.style.opacity = easeOut(vp); v.style.transform = `scale(${0.7 + 0.3 * easeBack(vp)})`;
+        el.style.borderColor = lt > fly0 + k * 0.32 ? ACC : "";
+      });
+      $$(".fly").forEach((el, k) => {
+        const f = easeIO((lt - fly0 - k * 0.32) / 0.7), tx = 480 - 110 - (x(k) + 12);
+        el.style.opacity = f > 0 && f < 1 ? 1 : 0; el.style.transform = `translate(${tx * f}px, ${f * 260}px) scale(${1 - 0.3 * f})`;
+      });
+      const stored = items.filter((_, k) => (lt - fly0 - k * 0.32) / 0.7 >= 1).length;
+      $("#dots").innerHTML = Array.from({ length: Math.min(3, stored) }, (_, k) => `<span class="vec" style="font-size:18px">${vec(stored - 1 - k)}</span>`).join("");
+      $("#db").style.transform = `scale(${1 + 0.04 * Math.max(0, Math.sin(clamp((lt - fly0 - 0.6) / (items.length * 0.32 + 0.2)) * Math.PI * items.length))})`;
+    },
+  };
+};
+
+W.search = (s) => {
+  const [query, ...res] = s.labels?.length ? s.labels : ["your question", "best match", "close match", "related"];
+  const R = res.slice(0, 3);
+  return {
+    html: `<div class="abs" style="left:0;right:0;top:0;text-align:center"><span class="chipx q" style="border-color:${WARN};font-size:34px">${esc(plain(query))}</span></div>
+      <div class="abs" id="ln" style="left:479px;top:84px;width:4px;height:60px;background:repeating-linear-gradient(var(--line) 0 10px, transparent 10px 18px)"></div>
+      <div class="abs" id="pk" style="left:469px;top:84px;width:24px;height:24px;border-radius:50%;background:${WARN};box-shadow:0 0 30px ${WARN}"></div>
+      <div class="abs" id="db" style="left:310px;top:140px">${cylinder(plain(s.target || "Vector DB"))}</div>` +
+      R.map((t, k) => `<div class="card abs rs" style="left:${k * 330}px;top:440px;width:310px;padding:20px 22px">
+        <div class="row" style="gap:10px"><span class="ok">${ICON.check}</span><b style="font-size:30px;line-height:1.2">${esc(plain(t))}</b></div>
+        <div style="height:12px;border-radius:6px;background:var(--soft);margin-top:16px;overflow:hidden"><i class="br" style="display:block;height:100%;width:0;background:${ACC}"></i></div></div>`).join(""),
+    tick(lt) {
+      const q = sp(s);
+      $(".q").style.opacity = easeOut(lt / 0.3); $(".q").style.transform = `scale(${0.8 + 0.2 * easeBack(lt / 0.4)})`;
+      const d = easeIO((lt - 0.5) / (0.7 * q));
+      $("#pk").style.transform = `translateY(${d * 90}px)`; $("#pk").style.opacity = d > 0 && d < 1 ? 1 : 0;
+      $("#db").style.transform = `scale(${1 + 0.06 * Math.sin(clamp((lt - 0.5 - 0.7 * q) / 0.5) * Math.PI)})`;
+      $$(".rs").forEach((el, k) => { const p = (lt - 1.3 * q - k * 0.3) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 80}px)`;
+        el.querySelector(".br").style.width = easeOut((lt - 1.5 * q - k * 0.3) / 0.6) * (94 - k * 9) + "%"; });
+    },
+  };
+};
+
+W.flow = (s) => {
+  const st = (s.labels?.length ? s.labels : ["Step 1", "Step 2", "Step 3"]).slice(0, 5), vert = st.length > 3;
+  const box = (t, k) => `<div class="card fl" style="${vert ? "" : "flex:1;"}padding:24px;display:flex;${vert ? "align-items:center;gap:24px" : "flex-direction:column;align-items:center;gap:16px;text-align:center"}">
+      <div class="l" style="flex:none;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:900;border:3px solid var(--line);color:var(--muted)">${k + 1}</div>
+      <div><div style="font-size:${vert ? 40 : 34}px;font-weight:800;line-height:1.15">${esc(plain(t))}</div>${s.lines?.[k] ? `<div style="font-size:28px;color:var(--muted);margin-top:8px;line-height:1.3">${esc(plain(s.lines[k]))}</div>` : ""}</div></div>`;
+  return {
+    html: `<div class="abs" style="left:0;right:0;top:${vert ? 0 : 120}px;display:flex;${vert ? "flex-direction:column;gap:22px" : "gap:20px;align-items:stretch"}">${st.map(box).join("")}</div>`,
+    tick(lt) {
+      const per = clamp((s.dur - 1) / st.length, 0.6, 1.6);
+      $$(".fl").forEach((el, k) => {
+        const p = (lt - 0.1 - k * 0.12) / 0.45, on = lt >= 0.5 + k * per, now = on && lt < 0.5 + (k + 1) * per;
+        el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 50}px) scale(${now ? 1.03 : 1})`;
+        el.style.borderColor = on ? ACC : ""; el.style.boxShadow = now ? `0 0 0 6px color-mix(in srgb, ${ACC} 16%, transparent), 0 20px 60px color-mix(in srgb, ${ACC} 24%, transparent)` : "";
+        const l = el.querySelector(".l"); l.style.background = on ? ACC : ""; l.style.borderColor = on ? ACC : ""; l.style.color = on ? col("panel") : "";
+      });
+    },
+  };
+};
+
+W.acronym = (s) => {
+  const ws = (s.labels?.length ? s.labels : String(s.term || "AI").split(/\s+/)).slice(0, 4);
+  return {
+    html: `<div class="abs mono lab" style="left:0;right:0;top:20px;text-align:center;letter-spacing:.5em">${esc(plain(s.lines?.[0] || (HI ? "solution" : "the fix")))}</div>
+      <div class="abs" style="left:0;right:0;top:90px;display:flex;justify-content:center;align-items:flex-start;gap:26px">${ws.map((w, k) => `${k ? '<div class="dt" style="width:22px;height:22px;border-radius:50%;background:' + ACC + ';margin-top:100px;opacity:.6"></div>' : ""}
+        <div class="ac" style="text-align:center"><div class="big" style="font-size:${ws.length > 3 ? 170 : 220}px;line-height:1;color:${ACC};text-shadow:0 0 60px color-mix(in srgb, ${ACC} 45%, transparent)">${esc(plain(w).trim()[0]?.toUpperCase() || "")}</div>
+        <div class="mono" style="font-size:24px;letter-spacing:.16em;text-transform:uppercase;margin-top:18px;font-weight:700;color:${ACC}">${esc(plain(w))}</div></div>`).join("")}</div>
+      <div class="abs" id="bolt" style="left:0;right:0;top:470px;text-align:center;color:${ACC}">${ICON.bolt}</div>`,
+    tick(lt) {
+      $$(".ac").forEach((el, k) => { const p = (lt - 0.2 - k * 0.35) / 0.5; el.style.opacity = easeOut(p); el.style.filter = `blur(${(1 - easeOut(p)) * 14}px)`; el.style.transform = `scale(${0.6 + 0.4 * easeBack(p)})`; });
+      $$(".dt").forEach((el, k) => (el.style.opacity = 0.6 * easeOut((lt - 0.45 - k * 0.35) / 0.3)));
+      const b = (lt - 0.4 - ws.length * 0.35) / 0.4; $("#bolt").style.opacity = easeOut(b); $("#bolt").style.transform = `translateY(${Math.sin(lt * 3) * 10}px) scale(${0.5 + 0.5 * easeBack(b)})`;
+    },
+  };
+};
+
+W.versus = (s) => {
+  const [L, R] = s.labels?.length >= 2 ? s.labels : ["Before", "After"];
+  const rows = (s.lines || []).slice(0, 4).map((x) => plain(x).split("|").map((y) => y.trim()));
+  const side = (title, good, k) => `<div class="card vs" style="flex:1;padding:28px;border-color:${good ? ACC : BAD};background:color-mix(in srgb, ${good ? ACC : BAD} 6%, var(--panel))">
+      <div class="row" style="gap:12px;margin-bottom:18px"><span class="${good ? "ok" : "no"}">${good ? ICON.check : ICON.cross}</span><b style="font-size:38px">${esc(plain(title))}</b></div>
+      ${rows.map((r, j) => `<div class="vr" data-j="${j}" style="font-size:36px;font-weight:600;line-height:1.3;padding:18px 0;border-top:2px dashed var(--line)">${esc(r[k] ?? (k ? "" : r[0]))}</div>`).join("")}</div>`;
+  return {
+    html: `<div class="abs" style="left:0;right:0;top:20px;display:flex;gap:24px;align-items:stretch">${side(L, false, 0)}${side(R, true, 1)}</div>`,
+    tick(lt) {
+      $$(".vs").forEach((el, k) => { const p = (lt - 0.1 - k * 0.5 * sp(s)) / 0.5; el.style.opacity = easeOut(p); el.style.transform = `translateX(${(1 - easeBack(p)) * (k ? 120 : -120)}px) scale(${k && lt > s.dur * 0.7 ? 1.03 : 1})`; });
+      $$(".vr").forEach((el) => { const j = +el.dataset.j, p = (lt - 0.6 - j * 0.45 * sp(s)) / 0.4; el.style.opacity = easeOut(p); });
+    },
+  };
+};
+
+W.metric = (s) => {
+  const [a, b] = s.figures?.length >= 2 ? s.figures : s.labels?.length >= 2 ? s.labels : ["Before", "After"];
+  const [la, lb] = s.figures?.length >= 2 ? s.labels || [] : [];
+  return {
+    html: `<div class="abs" style="left:0;right:0;top:80px;display:flex;align-items:center;justify-content:center;gap:30px">
+        <div class="card m1" style="padding:34px 40px;text-align:center;border-color:${BAD}"><div class="big" style="font-size:96px;color:${BAD};position:relative;display:inline-block">${esc(plain(a))}<i class="strike abs" style="left:-6px;top:52%;height:8px;background:${BAD};border-radius:4px;width:0"></i></div><div class="lab mono" style="margin-top:8px">${esc(plain(la || ""))}</div></div>
+        <div class="m2" style="color:var(--muted)">${ICON.arrow}</div>
+        <div class="card m3" style="padding:34px 40px;text-align:center;border-color:${ACC};box-shadow:0 0 0 8px color-mix(in srgb, ${ACC} 14%, transparent)"><div class="big" style="font-size:96px;color:${ACC}">${esc(plain(b))}</div><div class="lab mono" style="margin-top:8px">${esc(plain(lb || ""))}</div></div></div>
+      ${s.lines?.[0] ? `<div class="abs m4" style="left:0;right:0;top:420px;text-align:center"><span class="chipx" style="border-color:${ACC};color:${ACC}">${esc(plain(s.lines[0]))}</span></div>` : ""}`,
+    tick(lt) {
+      const q = sp(s), f = (el, t0) => { if (!el) return; const p = (lt - t0) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `scale(${0.7 + 0.3 * easeBack(p)})`; };
+      f($(".m1"), 0.1); $(".strike").style.width = `calc(${easeOut((lt - 0.9 * q) / 0.35) * 100}% + 12px)`; f($(".m2"), 1.1 * q); f($(".m3"), 1.4 * q); f($(".m4"), 2.0 * q);
+    },
+  };
+};
+
+W.checklist = (s) => {
+  const it = (s.labels?.length ? s.labels : s.lines || []).slice(0, 5);
+  return {
+    html: `<div class="card abs" style="left:40px;right:40px;top:10px;padding:20px 34px">${it.map((t, k) => `<div class="row ck" style="padding:22px 0;${k ? "border-top:2px dashed var(--line)" : ""}">
+        <div class="bx" style="flex:none;width:56px;height:56px;border-radius:14px;border:3px solid var(--line);display:grid;place-items:center;color:${col("panel")}">${ICON.check}</div>
+        <div style="font-size:36px;font-weight:700;line-height:1.2">${esc(plain(t))}</div></div>`).join("")}</div>`,
+    tick(lt) {
+      const per = clamp((s.dur - 0.8) / Math.max(1, it.length), 0.45, 1.4);
+      $$(".ck").forEach((el, k) => { const p = (lt - 0.1 - k * 0.1) / 0.4, on = lt > 0.5 + k * per; el.style.opacity = easeOut(p);
+        const bx = el.querySelector(".bx"); bx.style.background = on ? ACC : ""; bx.style.borderColor = on ? ACC : ""; bx.style.transform = `scale(${on ? 1 + 0.25 * Math.sin(clamp((lt - 0.5 - k * per) / 0.25) * Math.PI) : 1})`; });
+    },
+  };
+};
+
+W.big = (s) => ({
+  html: `<div class="abs" style="left:0;right:0;top:120px;text-align:center"><div class="bg1 big" style="font-size:128px;line-height:1.05;padding:10px 0">${esc(plain(s.headline || s.term || "?")).replace(/([^\p{Extended_Pictographic}\uFE0F\u200D]+)/gu, `<span style="background:linear-gradient(135deg, ${ACC2}, ${ACC});-webkit-background-clip:text;color:transparent">$1</span>`)}</div>
+      ${(s.lines || []).slice(0, 2).map((l) => `<div class="bg2" style="margin-top:30px"><span class="chipx" style="font-size:36px">${esc(plain(l))}</span></div>`).join("")}</div>`,
+  tick(lt) {
+    const p = (lt - 0.1) / 0.55; $(".bg1").style.opacity = easeOut(p); $(".bg1").style.transform = `scale(${0.6 + 0.4 * easeBack(p)}) rotate(${(1 - easeOut(p)) * -4}deg)`;
+    $$(".bg2").forEach((el, k) => { const q = (lt - 0.7 - k * 0.25) / 0.4; el.style.opacity = easeOut(q); el.style.transform = `translateY(${(1 - easeBack(q)) * 40}px)`; });
+  },
+  noTitle: true,
+});
+
+const hilite = (code) => esc(code)
+  .replace(/\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|PARTITION BY|OVER|JOIN|LEFT|ON|AS|WITH|CASE|WHEN|THEN|ELSE|END|AND|OR|LIMIT|HAVING|DISTINCT|INSERT|INTO|VALUES|CREATE|TABLE|def|return|import|from|for|in|if|else|print|class|async|await)\b/g, '<span class="kw">$1</span>')
+  .replace(/\b([A-Za-z_]+)(?=\()/g, '<span class="fn">$1</span>');
+W.code = (s) => ({
+  html: `<div class="card abs" style="left:0;right:0;top:10px;overflow:hidden"><div class="row" style="gap:12px;padding:20px 24px;border-bottom:2px solid var(--line)"><i style="width:18px;height:18px;border-radius:50%;background:#FF5F57"></i><i style="width:18px;height:18px;border-radius:50%;background:#FEBC2E"></i><i style="width:18px;height:18px;border-radius:50%;background:#28C840"></i></div><pre class="term-pre mono" id="code"></pre></div>`,
+  tick(lt) { const c = s.code || "", n = Math.floor(clamp((lt - 0.3) * 34, 0, c.length)); $("#code").innerHTML = hilite(c.slice(0, n)) + (n < c.length || Math.floor(lt * 2.4) % 2 ? '<span class="caret"></span>' : ""); },
+});
+
+W.cta = (s) => ({
+  html: `<div class="abs" style="left:0;right:0;top:40px;text-align:center">
+      <div class="c1 big" style="font-size:96px;line-height:1.05">${accent(s.headline || (HI ? "काम का *लगा*?" : "Found this *useful*?")).replace('class="acc"', `style="color:${ACC}"`)}</div>
+      ${s.keyword ? `<div class="c2" style="margin-top:54px"><span style="display:inline-block;padding:30px 50px;border-radius:30px;background:${ACC};color:#fff;font-size:58px;font-weight:850;box-shadow:0 20px 70px color-mix(in srgb, ${ACC} 45%, transparent)">${esc(s.pill || "Comment " + s.keyword)}</span></div>` : ""}
+      ${s.offer ? `<div class="c3" style="margin-top:36px;font-size:40px;line-height:1.35;color:var(--muted)">${esc(s.lead || "")}${accent(s.offer).replace(/class="acc"/g, `style="color:${ACC};font-weight:700"`)}</div>` : ""}
+      <div class="c4" style="margin-top:56px;display:flex;gap:18px;justify-content:center">${(HI ? ["सेव करो", "शेयर करो", "फ़ॉलो " + REEL.handle] : ["Save it", "Send to a friend", "Follow " + REEL.handle]).map((x) => `<span class="chipx">${esc(x)}</span>`).join("")}</div></div>`,
+  tick(lt) {
+    [".c1", ".c2", ".c3", ".c4"].forEach((q, k) => { const el = $(q); if (!el) return; const p = (lt - 0.1 - k * 0.3) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 50}px)` + (q === ".c2" && p > 1 ? ` scale(${1 + 0.04 * Math.sin(lt * 6)})` : ""); });
+  },
+  noTitle: true,
+});
+
+// ---- scene build + term card --------------------------------------------------------------
+let built = -1, widget;
+const stage = $("#stage"), pill = $("#pill"), ttl = $("#ttl"), term = $("#term");
+function build(i) {
+  const s = scenes[i]; built = i;
+  widget = (W[s.beat] || W.flow)(s);
+  stage.innerHTML = widget.html;
+  const steps = STEPS.length && s.step != null && s.step >= 0;
+  stage.classList.toggle("withsteps", !!steps);
+  $("#steps").style.display = steps ? "flex" : "none";
+  $$(".st").forEach((el, k) => { el.classList.toggle("on", steps && k <= s.step); el.classList.toggle("now", steps && k === s.step); });
+  const c = CH[chOf(s)] || ACC;
+  pill.style.setProperty("--c", c);
+  pill.querySelector("span").textContent = (s.kind === "cta" ? (HI ? "AB AAPKI BAARI" : "YOUR TURN") : chOf(s)) + (s.chapter_note ? " · " + plain(s.chapter_note) : "");
+  ttl.innerHTML = widget.noTitle || s.kind === "hook" ? "" : accent(s.headline || "");
+  $("#glow").style.background = `radial-gradient(ellipse 50% 40% at 50% 45%, color-mix(in srgb, ${c} ${LIGHT ? 13 : 22}%, transparent), transparent 70%)`;
+  term.querySelector(".k").textContent = HI ? "इसे कहते हैं" : "THIS IS CALLED";
+  term.querySelector(".v").textContent = plain(s.term || "");
+}
+
+// ---- karaoke captions: the line being said, words lighting up as they are spoken ---------
+const capEl = $("#cap");
+function captionWords(s) {
+  if (s._words) return s._words;
+  const phrases = s.phrases?.length ? s.phrases : [{ text: s.narration || "", start: 0, end: s.vDur || 0 }];
+  const words = [];
+  phrases.forEach((ph, pi) => {
+    const ws = String(ph.text).split(/\s+/).filter(Boolean);
+    const weight = ws.map((w) => w.length + 2 + (/[.,!?;:।]$/.test(w) ? 3 : 0)), total = weight.reduce((a, b) => a + b, 0) || 1;
+    let a = 0; ws.forEach((w, j) => { words.push({ w, at: ph.start + (a / total) * (ph.end - ph.start), pi, j }); a += weight[j]; });
+  });
+  let g = -1; words.forEach((x, k) => { if (k === 0 || x.pi !== words[k - 1].pi || x.j % 5 === 0) g++; x.g = g; });
+  return (s._words = words);
+}
+function captions(s, lt) {
+  const vs = s.vStart || 0, vd = s.vDur || 0;
+  if (!s.narration || !vd) { capEl.innerHTML = ""; return; }
+  const ws = captionWords(s), now = lt - vs;
+  if (now < -0.1 || now > vd + 0.4 || !ws.length) { capEl.innerHTML = ""; return; }
+  const cur = Math.max(0, ws.findLastIndex((x) => x.at <= now));
+  capEl.innerHTML = ws.filter((x) => x.g === ws[cur].g).map((x) => { const k = ws.indexOf(x);
+    return `<span class="${k === cur ? "on" : k < cur ? "said" : ""}">${esc(x.w)}</span>`; }).join("");
+}
+
+function render(t) {
+  t = clamp(t, 0, TOTAL - 1e-6);
+  const i = scenes.findIndex((s) => t >= s.start && t < s.start + s.dur), s = scenes[i], lt = t - s.start;
+  if (built !== i) build(i);
+  widget.tick(lt, s);
+  captions(s, lt);
+  // chapter progress
+  runs.forEach((r, k) => { const bar = $$(".seg i")[k]; const a = scenes[r.from].start, b = scenes[r.to].start + scenes[r.to].dur; bar.style.width = clamp((t - a) / (b - a)) * 100 + "%"; });
+  // scene in/out: quick fade + lift, a slow push-in while it plays
+  const inP = easeOut(lt / 0.35), out = i < scenes.length - 1 ? clamp((lt - (s.dur - 0.28)) / 0.28) : 0;
+  stage.style.opacity = inP * (1 - out);
+  stage.style.transform = `translateY(${(1 - inP) * 40 - out * 30}px) scale(${1 + 0.025 * (lt / s.dur)})`;
+  ttl.style.opacity = inP * (1 - out); ttl.style.transform = `translateY(${(1 - inP) * 24}px)`;
+  const chChange = i === 0 || chOf(scenes[i - 1]) !== chOf(s);
+  const pp = chChange ? easeBack(lt / 0.45) : 1;
+  pill.style.opacity = chChange ? easeOut(lt / 0.3) : 1; pill.style.transform = `scale(${0.7 + 0.3 * pp})`;
+  // term card pops in around the middle of the scene ("THIS IS CALLED ...")
+  if (s.term && s.beat !== "big") {
+    const at = s.term_at != null ? s.term_at : Math.max(1.0, (s.vStart || 0) + (s.vDur || s.dur) * 0.55), p = (lt - at) / 0.45;
+    term.style.display = p > 0 ? "block" : "none";
+    term.style.opacity = easeOut(p) * (1 - out);
+    term.style.transform = `translateX(-50%) scale(${0.6 + 0.4 * easeBack(p)})`;
+  } else term.style.display = "none";
+}
+window.render = render;
+</script>
+</body></html>

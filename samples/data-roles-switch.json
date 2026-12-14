@@ -1,0 +1,164 @@
+{
+  "id": "sample-data-roles-switch",
+  "title": "Data analyst vs analytics engineer vs data engineer",
+  "pillar": "Career & Interviews",
+  "theme": "night",
+  "slides": [
+    {
+      "type": "cover",
+      "kicker": "Switching into data",
+      "title": "What if you picked the *wrong* data job?",
+      "subtitle": "Data analyst, analytics engineer or data engineer, explained in one swipe each."
+    },
+    {
+      "type": "text",
+      "title": "Think of a *Swiggy* order",
+      "body": "The data engineer makes sure every order lands in the warehouse. The analytics engineer turns it into clean tables. The analyst tells the business what it means.",
+      "note": "Same data. Three different jobs."
+    },
+    {
+      "type": "bullets",
+      "title": "Data *analyst*",
+      "bullets": [
+        "Answers business questions",
+        "Tools: SQL, Excel, Power BI / Tableau",
+        "Key skill: storytelling with numbers"
+      ],
+      "note": "You'll enjoy it if you like explaining."
+    },
+    {
+      "type": "bullets",
+      "title": "Analytics *engineer*",
+      "bullets": [
+        "Turns raw tables into clean, tested models analysts trust",
+        "Tools: SQL, dbt, data modelling, git"
+      ],
+      "note": "You'll enjoy it if you like organising."
+    },
+    {
+      "type": "bullets",
+      "title": "Data *engineer*",
+      "bullets": [
+        "Moves and stores data reliably, at scale",
+        "Tools: SQL, Python, Airflow, cloud, warehouses"
+      ],
+      "note": "You'll enjoy it if you like building systems."
+    },
+    {
+      "type": "text",
+      "title": "Notice what's in *all three*?",
+      "body": "SQL. Every one of these roles starts there. Learn SQL first, then choose your path.",
+      "note": "No need to pick a role before you start."
+    },
+    {
+      "type": "bullets",
+      "title": "How to *choose*",
+      "bullets": [
+        "Love explaining? *Data analyst*",
+        "Love organising? *Analytics engineer*",
+        "Love building systems? *Data engineer*"
+      ]
+    },
+    {
+      "type": "cta",
+      "title": "Want the *full* version?",
+      "keyword": "ROADMAP",
+      "offer": "my free *Data & AI Roadmap 2027* (PDF)"
+    }
+  ],
+  "ig_caption": "Data analyst vs analytics engineer vs data engineer: which data role should you switch into?\n\nIf you're in testing, support or Excel-heavy work and want a data job, these 3 roles get mixed up all the time.\n\n→ Data analyst: answers business questions (SQL, Excel, Power BI)\n→ Analytics engineer: builds clean, tested tables people trust (SQL, dbt)\n→ Data engineer: moves and stores data at scale (SQL, Python, Airflow, cloud)\n\nThe common start for all three is SQL. Pick the rest by what you enjoy: explaining, organising or building.\n\nComment ROADMAP and I'll DM you my free Data & AI Roadmap 2027 (PDF).\n\nSave this + send it to a friend who's learning data.",
+  "ig_hashtags": [
+    "#datawithanki",
+    "#dataanalyst",
+    "#dataengineering",
+    "#analyticsengineering",
+    "#careerswitch"
+  ],
+  "linkedin_text": "\"Should I become a data analyst or a data engineer?\"\n\nIt's the question I hear most from people trying to switch into data. And the honest answer is: you don't have to decide on day one.\n\nHere's how the three roles really differ:\n\n• Data analyst: answers business questions. SQL, Excel, Power BI or Tableau, and the skill of telling a story with numbers.\n\n• Analytics engineer: turns raw tables into clean, tested models that analysts can trust. SQL, dbt, data modelling, git.\n\n• Data engineer: moves and stores data reliably at scale. SQL, Python, Airflow, cloud and warehouses.\n\nWhat do they share? SQL. All three start there.\n\nSo start with SQL, then choose by what you enjoy:\n→ explaining → analyst\n→ organising → analytics engineer\n→ building systems → data engineer\n\nI put the full step-by-step plan for all three paths in a free roadmap PDF. It's in my Featured section.\n\nWhich of the three are you leaning towards, and why?\n\n#dataengineering #dataanalytics #careerswitch",
+  "linkedin_doc_title": "Data analyst vs analytics engineer vs data engineer: 8-slide guide",
+  "reel": {
+    "hook": "What if you picked the *wrong* data job?",
+    "scenes": [
+      {
+        "headline": "Same data. *Three* different jobs.",
+        "lines": [
+          "Think of one Swiggy order"
+        ],
+        "visual": "pipeline",
+        "labels": [
+          "Order placed",
+          "Warehouse",
+          "Clean tables",
+          "Business answer"
+        ],
+        "narration": "Picture one Swiggy order. It leaves your phone, lands in a warehouse, gets cleaned up, and becomes an answer for the business. Three different people touch that data."
+      },
+      {
+        "headline": "Data *analyst*",
+        "lines": [
+          "Answers business questions",
+          "SQL, Excel, Power BI"
+        ],
+        "visual": "chart",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri"
+        ],
+        "narration": "First, the data analyst. They answer the business question, using SQL, Excel and Power BI, and turn the numbers into a story."
+      },
+      {
+        "headline": "Analytics *engineer*",
+        "lines": [
+          "Builds clean, tested tables",
+          "SQL, dbt, data modelling, git"
+        ],
+        "visual": "table",
+        "labels": [
+          "order_id",
+          "city",
+          "status"
+        ],
+        "narration": "Then the analytics engineer. They build the clean, tested tables that analysts trust. Think SQL, dbt, data modelling and git."
+      },
+      {
+        "headline": "Data *engineer*",
+        "lines": [
+          "Moves data reliably, at scale",
+          "SQL, Python, Airflow, cloud"
+        ],
+        "visual": "network",
+        "labels": [
+          "Pipeline",
+          "API",
+          "Files",
+          "Warehouse",
+          "Airflow",
+          "Cloud",
+          "Logs"
+        ],
+        "narration": "And the data engineer? They move and store data reliably, at scale, with SQL, Python, Airflow and the cloud."
+      },
+      {
+        "headline": "The part *nobody* tells you",
+        "code": "SELECT city, COUNT(*) AS orders\nFROM orders\nGROUP BY city\nORDER BY orders DESC;",
+        "visual": "terminal",
+        "narration": "But here's the part nobody tells you. All three start with the exact same skill. SQL."
+      },
+      {
+        "headline": "How to *choose*",
+        "visual": "compare",
+        "labels": [
+          "Love explaining? Analyst",
+          "Love organising? Analytics eng.",
+          "Love building? Data engineer"
+        ],
+        "narration": "So you were never picking wrong. Start with SQL, then choose. Love explaining? Analyst. Love organising? Analytics engineer. Love building systems? Data engineer."
+      }
+    ],
+    "hook_narration": "What if you spent six months learning for the wrong data job? Stay with me, this takes thirty seconds.",
+    "cta_narration": "Comment ROADMAP, and I'll send you my free Data and AI Roadmap for 2027. Follow for more."
+  }
+}

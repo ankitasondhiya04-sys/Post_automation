@@ -4,13 +4,26 @@
   "description": "Topic in, approved Instagram carousel + LinkedIn PDF post out, published at the time you pick.",
   "main": "src/server.js",
   "scripts": {
+    "prestart": "node --no-warnings scripts/check.js",
     "start": "node --no-warnings src/server.js",
     "setup": "npx playwright install chromium",
-    "render:sample": "node src/render.js samples/sql-window-functions.json data/out"
+    "render:sample": "node src/render.js samples/sql-window-functions.json data/out",
+    "import:calendar": "node src/import-calendar.js",
+    "setup:voice": "bash scripts/setup-voice.sh",
+    "render:reel": "node src/reel.js samples/bad-data-what-if.json data/out",
+    "test": "node --test test/*.test.js",
+    "reel:make": "node scripts/make-reel.js",
+    "trends": "node -e \"require('./src/env');require('./src/trends').trending({fresh:true}).then(t=>console.log(JSON.stringify(t,null,2)))\""
   },
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "ffmpeg-static": "^5.3.0",
     "pdf-lib": "^1.17.1",
-    "playwright": "1.50.0"
+    "playwright": "1.50.0",
+    "three": "^0.187.0"
   }
 }
