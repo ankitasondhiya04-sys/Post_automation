@@ -4,6 +4,7 @@
   "description": "Topic in, approved Instagram carousel + LinkedIn PDF post out, published at the time you pick.",
   "main": "src/server.js",
   "scripts": {
+    "prestart": "node --no-warnings scripts/check.js",
     "start": "node --no-warnings src/server.js",
     "setup": "npx playwright install chromium",
     "render:sample": "node src/render.js samples/sql-window-functions.json data/out",

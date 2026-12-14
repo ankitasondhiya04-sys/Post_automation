@@ -30,6 +30,8 @@ A focused page for making content fast:
 
 **⚡ Auto: top trending** makes the most timely idea you haven't made yet. To have it happen every day, set `AUTO_REEL_TIME=09:30` (and `AUTO_REEL_LANGUAGE`, `AUTO_POST_FORMAT`): each morning a fresh Reel + post is waiting for your approval. From a terminal or cron: `npm run reel:make -- --trending [--lang both] [--focus "AI agents"] [--wait]`, or `--topic "What is RAG?" --points "one; two; three"`.
 
+**Get this version first:** Reel Studio is on the branch `claude/charming-bohr-oil66s` (not `main` yet): `git fetch && git checkout claude/charming-bohr-oil66s`.
+
 **Start it by double-clicking** `Reel Studio.command` (Mac) or `Reel Studio.bat` (Windows): it installs everything the first time, starts the app and opens Reel Studio in your browser. (Mac: if it says it can't be opened, right-click it > Open once.)
 
 ## Reels: voice-over + cinematic animation (the main Instagram format)
