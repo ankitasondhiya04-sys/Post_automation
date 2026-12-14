@@ -5,23 +5,61 @@ const fs = require("fs");
 const path = require("path");
 
 const STYLE = fs.readFileSync(path.join(__dirname, "..", "config", "style-guide.md"), "utf8");
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const Anthropic = require("@anthropic-ai/sdk");
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+const EFFORT = process.env.ANTHROPIC_EFFORT || "high"; // low | medium | high | xhigh | max
 
-const SCHEMA = `Return ONLY a JSON object, no markdown fences:
-{
-  "title": "short internal title",
-  "slides": [
-    {"type":"cover","kicker":"2-4 words","title":"hook with *accent* words","subtitle":"one line promise"},
-    {"type":"bullets","title":"...","bullets":["...","..."],"note":"optional tip"},
-    {"type":"code","title":"...","code":"...","note":"optional"},
-    {"type":"text","title":"...","body":"...","note":"optional"}
-  ],
-  "ig_caption": "caption WITHOUT hashtags",
-  "ig_hashtags": ["#datawithanki", "..."],
-  "linkedin_text": "full LinkedIn post text",
-  "linkedin_doc_title": "title shown on the LinkedIn PDF, like 'SQL Window Functions: 8-slide cheat sheet'"
-}
-Do NOT include the final CTA slide; the app adds it. Use 5-8 slides.`;
+const VISUALS = ["pipeline", "network", "table", "chart", "terminal", "layers", "compare", "none"];
+const str = { type: "string" };
+// Structured output: the API guarantees the reply matches this schema, so it always parses.
+const DRAFT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "slides", "reel", "ig_caption", "ig_hashtags", "linkedin_text", "linkedin_doc_title"],
+  properties: {
+    title: str,
+    slides: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false, required: ["type", "title"],
+        properties: { type: { type: "string", enum: ["cover", "bullets", "code", "text"] }, kicker: str, title: str, subtitle: str, bullets: { type: "array", items: str }, code: str, body: str, note: str },
+      },
+    },
+    reel: {
+      type: "object", additionalProperties: false, required: ["hook", "hook_narration", "scenes", "cta_narration"],
+      properties: {
+        hook: str,
+        hook_narration: str,
+        cta_narration: str,
+        scenes: {
+          type: "array",
+          items: {
+            type: "object", additionalProperties: false, required: ["headline", "narration", "visual"],
+            properties: { headline: str, narration: str, lines: { type: "array", items: str }, code: str, visual: { type: "string", enum: VISUALS }, labels: { type: "array", items: str } },
+          },
+        },
+      },
+    },
+    ig_caption: str,
+    ig_hashtags: { type: "array", items: str },
+    linkedin_text: str,
+    linkedin_doc_title: str,
+  },
+};
+
+const SCHEMA = `Return a JSON object with:
+- title: short internal title
+- slides: 5-8 carousel slides. type "cover" (kicker 2-4 words, title = hook with *accent* words, subtitle), "bullets" (title, bullets, optional note), "code" (title, code, optional note), "text" (title, body, optional note). Do NOT include the final CTA slide; the app adds it.
+- reel: a 30-50 second narrated, cinematic Instagram Reel that explains the same idea like a short explainer film. A voice reads the narration while the animation plays, so this is the main Instagram format.
+  - hook: max 6 words on screen in the first 2 seconds, usually a "What if..." question or a bold claim from Ankita's key points.
+  - hook_narration: what the voice says over the hook, max 18 words. Start with "What if..." (or a "you've been doing X wrong" style pattern interrupt when that fits better) and open a curiosity gap the Reel only closes at the end. Never a greeting, never "In this video".
+  - Retention: build it like a short story. Scene 1 sets the stakes for the viewer ("picture this..."). Around the middle, add a re-hook line in the narration ("But here's the part nobody tells you...", "And this is where it gets interesting..."). Save the payoff for the last content scene, then the CTA.
+  - narration (per scene): 1-3 short spoken sentences, 12-35 words. Story-led and conversational, in Ankita's own voice (a woman speaking, first person is fine), like a storyteller explaining to a friend: concrete images, "picture this", a twist before the payoff. Written for the ear: no symbols, no code read aloud, spell out "and" instead of "&". The on-screen headline/lines support the narration, they don't repeat it word for word. Same facts as the key points only.
+  - cta_narration: the spoken call to action, max 20 words (use the offer's Instagram CTA if there is one, then "Follow for more.").
+  - scenes: 4-7 scenes, each ONE idea. headline max 7 words (*accent* allowed); lines: 0-3 short lines, max 8 words each; code: optional, max 6 lines.
+    visual picks the animated graphic behind the text: "pipeline" (data flowing source -> steps -> destination; give 3-4 labels), "network" (connected nodes, e.g. AI/agents), "table" (rows appearing, SQL/data), "chart" (bars growing; give 3-5 labels), "terminal" (code typing; use with code), "layers" (stacked levels, e.g. roles or a roadmap; give 3-4 labels), "compare" (2-3 side-by-side cards; give labels), "none".
+  - Do NOT add the CTA scene; the app adds it.
+- ig_caption (no hashtags), ig_hashtags, linkedin_text, linkedin_doc_title (like "SQL Window Functions: 8-slide cheat sheet").`;
 
 function buildPrompt(post, offer) {
   return `${STYLE}
@@ -42,27 +80,30 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 ${SCHEMA}`;
 }
 
+const client = () => new Anthropic(); // reads ANTHROPIC_API_KEY
+
 async function callClaude(prompt, feedback) {
   const messages = [{ role: "user", content: prompt }];
   if (feedback) {
     messages.push({ role: "assistant", content: feedback.previous });
     messages.push({ role: "user", content: `Revise it. Ankita's feedback: ${feedback.text}\n\nReturn the full JSON again.` });
   }
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error("Claude API: " + (j.error?.message || r.status));
-  const text = j.content.map((c) => c.text || "").join("");
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("Claude did not return JSON");
-  return JSON.parse(m[0]);
+  const msg = await client().beta.messages
+    .stream({
+      model: MODEL,
+      max_tokens: 32000,
+      thinking: { type: "adaptive" },
+      output_config: { effort: EFFORT, format: { type: "json_schema", schema: DRAFT_SCHEMA } },
+      // If a safety check ever declines a draft, the API retries it on a fallback model in the same call.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      messages,
+    })
+    .finalMessage();
+  if (msg.stop_reason === "refusal") throw new Error("Claude declined this topic. Try rewording the key points.");
+  if (msg.stop_reason === "max_tokens") throw new Error("Claude's draft was cut off. Try again with fewer key points.");
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  return JSON.parse(text);
 }
 
 function demoDraft(post, offer) {
@@ -81,6 +122,10 @@ function demoDraft(post, offer) {
     ig_hashtags: ["#datawithanki", "#dataengineering", "#sql", "#learndata"],
     linkedin_text: `${post.topic}, explained simply.\n\n${points.map((p) => "• " + p).join("\n")}\n\n${offer?.linkedin_cta || ""}\n\nWhat confused you most when you learned this?\n\n#dataengineering #datawithanki`,
     linkedin_doc_title: `${post.topic}: ${slides.length + 1}-slide guide`,
+    reel: {
+      hook: words.length > 6 ? words.slice(0, 5).join(" ") + "…" : post.topic,
+      scenes: points.slice(0, 5).map((p, i) => ({ headline: p.split(/[:.]/)[0].split(" ").slice(0, 7).join(" "), lines: p.includes(":") ? [p.split(":").slice(1).join(":").trim()] : [], visual: ["layers", "pipeline", "table", "chart", "network"][i % 5], labels: [] })),
+    },
     _demo: true,
   };
 }
@@ -95,9 +140,10 @@ async function generate(post, offer, feedback) {
   const draft = process.env.ANTHROPIC_API_KEY ? await callClaude(buildPrompt(post, offer), feedback) : demoDraft(post, offer);
   draft.slides = (draft.slides || []).filter((s) => s.type !== "cta").slice(0, 9);
   draft.slides.push(ctaSlide(offer));
+  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, 8);
   draft.ig_hashtags = (draft.ig_hashtags || []).slice(0, 5); // Instagram caps posts at 5 hashtags
   if (!draft.ig_hashtags.includes("#datawithanki")) draft.ig_hashtags.splice(4, 1, "#datawithanki");
   return draft;
 }
 
-module.exports = { generate, buildPrompt };
+module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL };

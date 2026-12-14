@@ -1,0 +1,173 @@
+// Reel renderer: draft.reel (hook + scenes from Claude) -> 1080x1920 H.264 MP4 + cover JPEG.
+// Each frame is drawn by templates/reel.html from the time alone, screenshotted, and piped into ffmpeg,
+// so the video is smooth and identical every time, however slow the machine.
+//   node src/reel.js samples/data-roles-switch.json data/out
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { chromium } = require("playwright");
+const { THEMES } = require("./render");
+const voice = require("./voice");
+const RATE = voice.RATE;
+
+const TEMPLATE = fs.readFileSync(path.join(__dirname, "templates", "reel.html"), "utf8");
+const FPS = Number(process.env.REEL_FPS || 30);
+// Optional background music: put a royalty-free track you have the rights to at config/reel-music.mp3.
+// Without it the Reel gets a silent track. (The API can't attach Instagram's in-app music library.)
+const MUSIC = process.env.REEL_MUSIC || path.join(__dirname, "..", "config", "reel-music.mp3");
+const FFMPEG = process.env.FFMPEG_PATH || (() => { try { return require("ffmpeg-static"); } catch { return "ffmpeg"; } })();
+
+const esc = (s = "") => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// Build the reel script: Claude's draft.reel when present, otherwise made from the carousel slides.
+function reelScript(deck) {
+  const cta = deck.slides.find((s) => s.type === "cta") || {};
+  const cover = deck.slides.find((s) => s.type === "cover") || {};
+  let reel = deck.reel;
+  if (!reel?.scenes?.length) {
+    const visuals = ["layers", "pipeline", "table", "chart", "compare", "network"];
+    reel = {
+      hook: cover.title || deck.title,
+      scenes: deck.slides.filter((s) => !["cover", "cta"].includes(s.type)).map((s, i) => ({
+        headline: s.title,
+        lines: (s.bullets || (s.body ? [s.body] : [])).slice(0, 3),
+        code: s.type === "code" ? s.code.split("\n").slice(0, 8).join("\n") : undefined,
+        visual: visuals[i % visuals.length],
+        labels: [],
+      })),
+    };
+  }
+  const plain = (x = "") => String(x).replace(/\*/g, "");
+  const ctaOffer = plain(cta.offer || "");
+  return {
+    style: deck.reel_style || reel.style || process.env.REEL_STYLE || "cinematic",
+    // what the voice says, per scene: hook, each scene, CTA (Claude writes these; fallbacks read the on-screen text)
+    narration: [
+      reel.hook_narration || plain(reel.hook),
+      ...reel.scenes.slice(0, 8).map((sc) => sc.narration || [plain(sc.headline), ...(sc.lines || []).map(plain)].join(". ")),
+      reel.cta_narration || (cta.keyword ? `Comment ${cta.keyword}, and I'll send you ${ctaOffer}. Follow for more.` : "Save this, and follow for more."),
+    ],
+    hook: reel.hook,
+    kicker: cover.kicker || "",
+    scenes: reel.scenes.slice(0, 8),
+    cta: { headline: cta.title || "Found this *useful*?", keyword: cta.keyword || "", offer: cta.offer || cta.note || "" },
+    handle: deck.handle || "@datawithanki",
+  };
+}
+
+function buildHtml(deck, timing = []) {
+  const theme = { ...THEMES[deck.theme || "night"], ...(deck.colors || {}) };
+  const data = { ...reelScript(deck), timing };
+  const vars = { ...theme, handle: esc(deck.handle || "@datawithanki"), pillar: esc(deck.pillar || "Data & AI"), data: JSON.stringify(data).replace(/</g, "\\u003c") };
+  return TEMPLATE.replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
+}
+
+// Mono 16-bit PCM mixing in plain JS, written as a WAV.
+function mixTrack(total, starts, clips, timing, style) {
+  const n = Math.ceil(total * RATE), mix = new Float32Array(n);
+  const add = (at, samples, gain = 1) => { const o = Math.floor(at * RATE); for (let k = 0; k < samples.length && o + k < n; k++) if (o + k >= 0) mix[o + k] += samples[k] * gain; };
+  clips.forEach((c, i) => {
+    if (!c.pcm) return;
+    const f = new Float32Array(c.pcm.length / 2);
+    for (let k = 0; k < f.length; k++) f[k] = c.pcm.readInt16LE(k * 2) / 32768;
+    add(starts[i] + (timing[i].vStart || 0), f, 1);
+  });
+  if (style !== "minimal") {
+    let seed = 3; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    // whoosh: noise through a sweeping low-pass, swelling into the cut
+    const len = Math.floor(0.42 * RATE), wh = new Float32Array(len);
+    for (let k = 0, y = 0; k < len; k++) { const x = k / len, a = 0.02 + 0.25 * x * x; y += a * (r() - y); wh[k] = y * Math.sin(Math.PI * x) * 0.55; }
+    starts.slice(1).forEach((st) => add(st - 0.3, wh, 0.5));
+    // low hit on the hook
+    const hl = Math.floor(0.9 * RATE), hit = new Float32Array(hl);
+    for (let k = 0; k < hl; k++) { const tt = k / RATE; hit[k] = Math.sin(2 * Math.PI * (48 + 40 * Math.exp(-tt * 18)) * tt) * Math.exp(-tt * 4.5) * 0.6; }
+    add(0.02, hit, 0.7);
+  }
+  let peak = 0; for (const v of mix) peak = Math.max(peak, Math.abs(v));
+  const g = peak > 0.95 ? 0.95 / peak : 1;
+  const wav = Buffer.alloc(44 + n * 2);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(RATE, 24); wav.writeUInt32LE(RATE * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(n * 2, 40);
+  for (let k = 0; k < n; k++) wav.writeInt16LE(Math.round(Math.max(-1, Math.min(1, mix[k] * g)) * 32767), 44 + k * 2);
+  return wav;
+}
+
+function ffmpeg(args) {
+  const p = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"] });
+  p.stdin.on("error", () => {}); // if ffmpeg exits early, report its message below instead of crashing the app
+  let err = "";
+  p.stderr.on("data", (d) => (err = (err + d).slice(-3000)));
+  const done = new Promise((ok, fail) => p.on("close", (c) => (c === 0 ? ok() : fail(new Error("ffmpeg failed: " + err.split("\n").filter((l) => l && !l.startsWith("frame=")).slice(-6).join(" | "))))));
+  let exited = false;
+  p.on("exit", () => (exited = true));
+  p.on("error", (e) => { err += e.message; p.emit("close", 1); });
+  return { stdin: p.stdin, done, exited: () => exited };
+}
+
+async function renderReel(deck, outDir, browser) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const ownBrowser = !browser;
+  browser = browser || (await chromium.launch());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  const file = path.join(outDir, "reel.mp4");
+  try {
+    // 1. voice first: its length sets how long each scene stays on screen
+    const script = reelScript(deck);
+    const spoken = await voice.speakAll(script.narration);
+    const LEAD = 0.25, TAIL = 0.45;
+    const timing = spoken.clips.map((c, i) => {
+      if (!c.seconds) return { narration: script.narration[i] };
+      const dur = Math.max(i === 0 ? 2.2 : 2.6, LEAD + c.seconds + TAIL);
+      return { dur, vStart: LEAD, vDur: c.seconds, narration: script.narration[i] };
+    });
+    await page.setContent(buildHtml(deck, timing), { waitUntil: "load" });
+    await page.evaluate(() => document.fonts.ready);
+    const total = await page.evaluate(() => window.TOTAL);
+    const starts = await page.evaluate(() => scenes.map((s) => s.start));
+    const frames = Math.ceil(total * FPS);
+    // 2. sound track: narration + a whoosh on each cut + a low hit on the hook (cinematic), music under it if you added one
+    const wav = path.join(outDir, "reel-voice.wav");
+    fs.writeFileSync(wav, mixTrack(total, starts, spoken.clips, timing, script.style));
+    const music = fs.existsSync(MUSIC);
+    const audioIn = ["-i", wav, ...(music ? ["-stream_loop", "-1", "-i", MUSIC] : [])];
+    const voiced = spoken.clips.some((c) => c.seconds);
+    const fade = music
+      ? ["-filter_complex", `[2:a]volume=${voiced ? 0.13 : 0.5},afade=t=in:d=0.5,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(2)}:d=1.5[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]`, "-map", "[a]"]
+      : ["-map", "1:a"];
+    // Instagram Reels: H.264 + AAC in MP4, 9:16, 30fps, yuv420p, moov atom at the front.
+    const ff = ffmpeg(["-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "-", ...audioIn,
+      "-map", "0:v", ...fade, "-t", total.toFixed(2),
+      "-vf", "scale=1080:1920,setsar=1", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS),
+      "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart", file]);
+    const cdp = await page.context().newCDPSession(page); // Chrome's fast capture path, ~10% quicker than page.screenshot
+    for (let f = 0; f < frames; f++) {
+      await page.evaluate((t) => window.render(t), f / FPS);
+      const jpg = Buffer.from((await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 1080, height: 1920, scale: 1 } })).data, "base64");
+      if (ff.exited()) break;
+      if (!ff.stdin.write(jpg)) await new Promise((r) => {
+        const go = () => { ff.stdin.off("drain", go); ff.stdin.off("close", go); r(); };
+        ff.stdin.on("drain", go); ff.stdin.on("close", go);
+      });
+      if (f === Math.round(1.6 * FPS)) fs.writeFileSync(path.join(outDir, "reel-cover.jpg"), jpg); // hook frame = cover
+    }
+    ff.stdin.end();
+    await ff.done;
+    fs.rmSync(wav, { force: true });
+    return { file: "reel.mp4", cover: "reel-cover.jpg", seconds: +total.toFixed(1), voice: spoken.provider, style: script.style };
+  } finally {
+    await page.close();
+    if (ownBrowser) await browser.close();
+  }
+}
+
+module.exports = { renderReel, reelScript, buildHtml };
+
+if (require.main === module) {
+  const [, , input, out = "./out"] = process.argv;
+  const deck = JSON.parse(fs.readFileSync(input, "utf8"));
+  const t0 = Date.now();
+  renderReel(deck, path.join(out, deck.id)).then((r) => console.log(JSON.stringify({ ...r, dir: path.join(out, deck.id), render_s: (Date.now() - t0) / 1000 }))).catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

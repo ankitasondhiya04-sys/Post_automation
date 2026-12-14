@@ -62,6 +62,6 @@ module.exports = {
   // Same topic at the same time = same post (lets a calendar be imported twice safely).
   find: (topic, scheduledAt) => parse(db.prepare("SELECT * FROM posts WHERE lower(topic) = lower(?) AND scheduled_at = ?").get(topic, scheduledAt)),
   // Posts live on Instagram whose stats haven't been pulled yet.
-  needInsights: () => db.prepare("SELECT * FROM posts WHERE insights_json IS NULL AND result_json LIKE '%\"instagram\"%'").all().map(parse),
+  needInsights: () => db.prepare("SELECT * FROM posts WHERE insights_json IS NULL AND result_json LIKE '%\"instagram%'").all().map(parse),
   remove: (id) => db.prepare("DELETE FROM posts WHERE id = ?").run(id),
 };

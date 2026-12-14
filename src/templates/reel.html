@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- Animated Reel, 1080x1920. Every frame is drawn by render(t) from the time alone,
+     so the renderer can step through it frame by frame (no real-time animation). -->
+<style>
+  :root { --bg:{{bg}}; --panel:{{panel}}; --ink:{{ink}}; --muted:{{muted}}; --accent:{{accent}}; --accent2:{{accent2}}; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1920px; overflow:hidden; background:var(--bg); }
+  body { font-family:"Inter","Inter Display",system-ui,sans-serif; color:var(--ink); }
+  canvas { position:absolute; left:0; }
+  #bg { top:0; }
+  #viz { top:990px; }
+  .top { position:absolute; top:70px; left:70px; right:70px; }
+  .segs { display:flex; gap:10px; }
+  .seg { flex:1; height:8px; border-radius:8px; background:color-mix(in srgb, var(--ink) 18%, transparent); overflow:hidden; }
+  .seg i { display:block; height:100%; background:var(--accent); width:0; }
+  .brand { display:flex; align-items:center; gap:16px; margin-top:34px; font-size:32px; font-weight:600; color:var(--muted); }
+  .logo { width:58px; height:58px; border-radius:16px; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:var(--bg); font-weight:900; font-size:27px; display:grid; place-items:center; }
+  .tag { margin-left:auto; border:2px solid color-mix(in srgb, var(--accent) 60%, transparent); color:var(--accent); padding:8px 22px; border-radius:99px; font-size:24px; letter-spacing:.08em; text-transform:uppercase; }
+  #scene { position:absolute; left:80px; right:80px; top:300px; }
+  #scene.hook { top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; }
+  #cam { position:absolute; inset:0; transform-origin:50% 45%; }
+  .w { display:inline-block; white-space:pre; will-change:transform,opacity,filter; }
+  h1 { font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:128px; line-height:1.02; letter-spacing:-.035em; }
+  h2 { font-family:"Inter Display","Inter",sans-serif; font-weight:800; font-size:84px; line-height:1.06; letter-spacing:-.025em; }
+  .acc { color:var(--accent); position:relative; }
+  .acc .bar { position:absolute; left:0; bottom:.06em; height:.14em; background:color-mix(in srgb, var(--accent) 35%, transparent); border-radius:8px; z-index:-1; }
+  .kick { color:var(--accent); font-weight:700; font-size:34px; letter-spacing:.12em; text-transform:uppercase; margin-bottom:34px; }
+  .lines { margin-top:46px; display:flex; flex-direction:column; gap:22px; }
+  .ln { font-size:44px; line-height:1.3; color:color-mix(in srgb, var(--ink) 88%, transparent); display:flex; gap:22px; align-items:flex-start; }
+  .ln b { flex:none; width:16px; height:16px; margin-top:20px; border-radius:50%; background:var(--accent); box-shadow:0 0 24px var(--accent); }
+  .term { position:absolute; left:80px; right:80px; top:1060px; background:color-mix(in srgb, var(--panel) 92%, black); border:2px solid color-mix(in srgb, var(--ink) 14%, transparent); border-radius:28px; overflow:hidden; box-shadow:0 40px 120px rgba(0,0,0,.45); }
+  .term .hd { display:flex; gap:12px; padding:22px 26px; border-bottom:2px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+  .term .hd i { width:18px; height:18px; border-radius:50%; background:#FF5F57; } .term .hd i:nth-child(2){background:#FEBC2E;} .term .hd i:nth-child(3){background:#28C840;}
+  .term pre { font-family:"JetBrains Mono","Fira Code",ui-monospace,monospace; font-size:36px; line-height:1.45; padding:30px 34px 40px; white-space:pre-wrap; color:var(--ink); min-height:300px; }
+  .kw { color:var(--accent); font-weight:700; } .fn { color:var(--accent2); } .cur { display:inline-block; width:.55em; height:1.05em; vertical-align:-.15em; background:var(--accent); }
+  .cta-pill { display:inline-flex; align-items:center; gap:22px; margin-top:56px; padding:30px 46px; border-radius:30px; background:var(--accent); color:var(--bg); font-size:58px; font-weight:850; box-shadow:0 0 90px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .cta-sub { margin-top:40px; font-size:46px; line-height:1.35; color:color-mix(in srgb, var(--ink) 90%, transparent); }
+  .cta-sub em { font-style:normal; color:var(--accent); font-weight:700; }
+  .chips { display:flex; gap:20px; margin-top:70px; }
+  .chip { flex:1; text-align:center; padding:28px 10px; border-radius:24px; background:color-mix(in srgb, var(--panel) 90%, transparent); border:2px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size:30px; color:var(--muted); }
+  .ln, .cta-sub, .chip, .term { white-space:normal; }
+  .cap { position:absolute; left:70px; right:70px; top:1690px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:62px; line-height:1.12; letter-spacing:-.01em; text-shadow:0 6px 30px rgba(0,0,0,.7); }
+  .cap span { display:inline-block; margin:0 .14em; color:var(--ink); opacity:.55; }
+  .cap span.on { color:var(--accent); opacity:1; }
+  .cap span.said { opacity:1; }
+  #vig { position:absolute; left:0; top:0; pointer-events:none; }
+  #sweep { position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; }
+  body.minimal #vig, body.minimal #sweep { display:none; }
+  body.minimal .acc .bar { display:none; }
+  .chip b { display:block; font-size:42px; color:var(--ink); margin-bottom:6px; }
+</style></head>
+<body>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="cam">
+<canvas id="viz" width="1080" height="700"></canvas>
+<div class="top"><div class="segs" id="segs"></div>
+  <div class="brand"><div class="logo">dA</div><span>{{handle}}</span><span class="tag">{{pillar}}</span></div></div>
+<div id="scene"></div>
+</div>
+<div id="sweep"></div><canvas id="vig" width="1080" height="1920"></canvas>
+<div class="cap" id="cap"></div>
+<script>
+const REEL = {{data}};
+const C = getComputedStyle(document.documentElement);
+const col = (n) => C.getPropertyValue("--" + n).trim();
+const ACC = col("accent"), ACC2 = col("accent2"), INK = col("ink"), MUTED = col("muted"), PANEL = col("panel"), BG = col("bg");
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeBack = (x) => { x = clamp(x); const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// ---- timeline -------------------------------------------------------------
+const scenes = [{ kind: "hook", headline: REEL.hook, kicker: REEL.kicker },
+  ...REEL.scenes.map((s) => ({ kind: s.code ? "code" : "point", ...s })),
+  { kind: "cta", ...REEL.cta }];
+const MINIMAL = REEL.style === "minimal";
+if (MINIMAL) document.body.classList.add("minimal");
+(REEL.timing || []).forEach((tm, i) => scenes[i] && Object.assign(scenes[i], tm)); // {dur, vStart, vDur, narration} from the voice
+for (const s of scenes) {
+  if (s.dur) continue;
+  const words = (s.headline || "").split(/\s+/).length + (s.lines || []).join(" ").split(/\s+/).length;
+  s.dur = s.kind === "hook" ? 2.6 : s.kind === "cta" ? 4.2 : clamp(2.2 + words * 0.17 + (s.code ? Math.min(3, s.code.length * 0.03) : 0), 3, 7.5);
+}
+let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
+window.TOTAL = acc;
+document.getElementById("segs").innerHTML = scenes.map(() => "<div class=seg><i></i></div>").join("");
+const segs = [...document.querySelectorAll(".seg i")];
+
+// "*accent* words" -> spans; every word is its own element so it can animate on its own
+function words(text, cls, d0, step) {
+  let i = 0, out = "";
+  for (const part of String(text || "").split(/(\*[^*]+\*)/)) {
+    const accent = /^\*.*\*$/.test(part);
+    for (const w of part.replace(/^\*|\*$/g, "").split(/(\s+)/)) {
+      if (!w) continue;
+      if (/^\s+$/.test(w)) { out += " "; continue; }
+      out += `<span class="w ${accent ? "acc" : ""}" data-d="${d0 + i++ * step}">${esc(w)}${accent ? '<span class="bar"></span>' : ""}</span>`;
+    }
+  }
+  return `<${cls}>${out}</${cls}>`;
+}
+function hilite(code) {
+  return esc(code)
+    .replace(/\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|PARTITION BY|OVER|JOIN|LEFT|ON|AS|WITH|CASE|WHEN|THEN|ELSE|END|AND|OR|LIMIT|HAVING|DISTINCT|INSERT|INTO|VALUES|CREATE|TABLE|def|return|import|from|for|in|if|else|print|class|async|await)\b/g, '<span class="kw">$1</span>')
+    .replace(/\b([A-Za-z_]+)(?=\()/g, '<span class="fn">$1</span>');
+}
+
+let built = -1;
+const sceneEl = document.getElementById("scene");
+function build(i) {
+  const s = scenes[i];
+  built = i;
+  sceneEl.className = s.kind === "hook" ? "hook" : "";
+  let h = "";
+  if (s.kind === "hook") h = (s.kicker ? `<div class="kick w" data-d="0">${esc(s.kicker)}</div>` : "") + words(s.headline, "h1", 0.1, 0.09);
+  else if (s.kind === "cta") {
+    h = words(s.headline || "Want the *full* version?", "h2", 0.05, 0.07);
+    if (s.keyword) h += `<div class="w" data-d=".55"><div class="cta-pill" id="pill">Comment ${esc(s.keyword)}</div></div>`;
+    h += `<div class="cta-sub w" data-d=".85">${s.keyword ? "and I'll DM you " : ""}${esc(s.offer || "").replace(/\*(.+?)\*/g, "<em>$1</em>")}</div>`;
+    h += `<div class="chips">${[["Save", "for later"], ["Send", "to a friend"], ["Follow", REEL.handle]].map(([a, b], k) => `<div class="chip w" data-d="${1.2 + k * 0.15}"><b>${a}</b>${esc(b)}</div>`).join("")}</div>`;
+  } else {
+    h = words(s.headline, "h2", 0.05, 0.07);
+    if (s.lines?.length) h += `<div class="lines">${s.lines.map((l, k) => `<div class="ln w" data-d="${0.5 + k * 0.35}"><b></b><span>${esc(l).replace(/\*(.+?)\*/g, '<span class="acc">$1</span>')}</span></div>`).join("")}</div>`;
+  }
+  sceneEl.innerHTML = h;
+  document.querySelector(".term")?.remove();
+  if (s.kind === "code") document.getElementById("cam").insertAdjacentHTML("beforeend", `<div class="term w" data-d=".3"><div class="hd"><i></i><i></i><i></i></div><pre></pre></div>`);
+}
+
+// ---- background: drifting glows, dot grid, floating data particles --------
+const bg = document.getElementById("bg").getContext("2d");
+const parts = Array.from({ length: 34 }, () => ({ x: rnd() * 1080, y: rnd() * 1920, s: 4 + rnd() * 10, v: 20 + rnd() * 60, a: 0.15 + rnd() * 0.35, sq: rnd() > 0.5 }));
+function drawBg(t) {
+  bg.fillStyle = BG; bg.fillRect(0, 0, 1080, 1920);
+  if (MINIMAL) { // one calm gradient + a hairline grid, nothing moving fast
+    const g = bg.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, alpha(ACC, 0.06)); g.addColorStop(1, alpha(ACC2, 0.05));
+    bg.fillStyle = g; bg.fillRect(0, 0, 1080, 1920);
+    bg.fillStyle = alpha(INK, 0.05); for (let x = 90; x < 1080; x += 180) bg.fillRect(x, 0, 1, 1920);
+    return;
+  }
+  const glow = (x, y, r, c) => { const g = bg.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(c, 0.30)); g.addColorStop(1, alpha(c, 0)); bg.fillStyle = g; bg.fillRect(0, 0, 1080, 1920); };
+  glow(860 + Math.sin(t * 0.5) * 160, 260 + Math.cos(t * 0.4) * 120, 720, ACC);
+  glow(180 + Math.cos(t * 0.35) * 140, 1650 + Math.sin(t * 0.45) * 160, 760, ACC2);
+  bg.fillStyle = alpha(INK, 0.07);
+  const off = (t * 14) % 54;
+  for (let y = -54; y < 1974; y += 54) for (let x = 27; x < 1080; x += 54) bg.fillRect(x, y + off, 3, 3);
+  for (const p of parts) {
+    const y = (p.y - t * p.v + 1920 * 4) % 1920;
+    bg.fillStyle = alpha(p.sq ? ACC : ACC2, p.a);
+    if (p.sq) bg.fillRect(p.x, y, p.s, p.s); else { bg.beginPath(); bg.arc(p.x, y, p.s / 2, 0, 7); bg.fill(); }
+  }
+  bg.save(); bg.globalAlpha = 0.07; bg.globalCompositeOperation = "overlay";
+  bg.drawImage(noise[Math.floor(t * 24) % 4], 0, 0, 1080, 1920); bg.restore();
+}
+
+// ---- motion graphics in the lower area ------------------------------------
+const vz = document.getElementById("viz").getContext("2d");
+const W = 1080, H = 700;
+function rr(x, y, w, h, r) { vz.beginPath(); vz.roundRect(x, y, w, h, r); }
+function label(text, x, y, size, color, maxW) {
+  vz.fillStyle = color; vz.font = `700 ${size}px Inter, system-ui, sans-serif`; vz.textAlign = "center"; vz.textBaseline = "middle";
+  const ws = String(text).split(" "), lines = []; let cur = "";
+  for (const w of ws) { const tr = cur ? cur + " " + w : w; if (vz.measureText(tr).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tr; }
+  lines.push(cur);
+  lines.forEach((l, i) => vz.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.15));
+}
+function box(x, y, w, h, p, glowOn) {
+  vz.save(); vz.globalAlpha = clamp(p); const sc = 0.7 + 0.3 * easeBack(p);
+  vz.translate(x + w / 2, y + h / 2); vz.scale(sc, sc); vz.translate(-(x + w / 2), -(y + h / 2));
+  if (glowOn) { vz.shadowColor = ACC; vz.shadowBlur = 40; }
+  rr(x, y, w, h, 26); vz.fillStyle = PANEL; vz.fill(); vz.shadowBlur = 0;
+  vz.lineWidth = 3; vz.strokeStyle = alpha(ACC, glowOn ? 0.9 : 0.4); vz.stroke(); vz.restore();
+}
+const V = {
+  pipeline(t, L) {
+    L = L.length ? L.slice(0, 4) : ["Source", "Clean", "Model", "Insight"];
+    const n = L.length, bw = (W - 160 - (n - 1) * 46) / n, y = 250, bh = 190;
+    for (let i = 0; i < n; i++) {
+      const x = 80 + i * (bw + 46), p = easeOut((t - 0.4 - i * 0.25) / 0.5);
+      if (i < n - 1) {
+        const lp = easeOut((t - 0.6 - i * 0.25) / 0.4), x1 = x + bw, x2 = x1 + 46 * lp;
+        vz.strokeStyle = alpha(ACC, 0.6); vz.lineWidth = 6; vz.beginPath(); vz.moveTo(x1, y + bh / 2); vz.lineTo(x2, y + bh / 2); vz.stroke();
+      }
+      box(x, y, bw, bh, p, Math.floor(t * 1.2) % n === i);
+      if (p > 0.2) label(L[i], x + bw / 2, y + bh / 2, 34, INK, bw - 24);
+    }
+    // data packets flowing through the whole pipe
+    if (t > 1.4) for (let k = 0; k < 6; k++) {
+      const f = ((t * 0.35 + k / 6) % 1), x = 80 + f * (W - 160);
+      vz.fillStyle = k % 2 ? ACC : ACC2; vz.shadowColor = vz.fillStyle; vz.shadowBlur = 20;
+      vz.beginPath(); vz.arc(x, y + bh + 70, 11, 0, 7); vz.fill(); vz.shadowBlur = 0;
+    }
+    vz.strokeStyle = alpha(INK, 0.15); vz.lineWidth = 3; vz.setLineDash([10, 14]); vz.lineDashOffset = -t * 60;
+    vz.beginPath(); vz.moveTo(80, y + bh + 70); vz.lineTo(W - 80, y + bh + 70); vz.stroke(); vz.setLineDash([]);
+  },
+  network(t, L) {
+    const cx = W / 2, cy = 340, R = 250, n = 6;
+    const pts = Array.from({ length: n }, (_, i) => ({ x: cx + Math.cos(i / n * 6.283 - 1.57 + t * 0.15) * R, y: cy + Math.sin(i / n * 6.283 - 1.57 + t * 0.15) * R * 0.78 }));
+    pts.forEach((p, i) => {
+      const lp = easeOut((t - 0.4 - i * 0.12) / 0.4);
+      vz.strokeStyle = alpha(ACC, 0.35); vz.lineWidth = 4; vz.beginPath(); vz.moveTo(cx, cy); vz.lineTo(cx + (p.x - cx) * lp, cy + (p.y - cy) * lp); vz.stroke();
+      const q = pts[(i + 1) % n]; vz.strokeStyle = alpha(INK, 0.12 * lp); vz.beginPath(); vz.moveTo(p.x, p.y); vz.lineTo(q.x, q.y); vz.stroke();
+      if (t > 1.2) { const f = (t * 0.7 + i / n) % 1; vz.fillStyle = ACC2; vz.beginPath(); vz.arc(cx + (p.x - cx) * f, cy + (p.y - cy) * f, 9, 0, 7); vz.fill(); }
+    });
+    pts.forEach((p, i) => {
+      const a = easeBack((t - 0.6 - i * 0.12) / 0.45); if (a <= 0) return;
+      vz.fillStyle = PANEL; vz.strokeStyle = ACC; vz.lineWidth = 4; vz.beginPath(); vz.arc(p.x, p.y, 44 * a, 0, 7); vz.fill(); vz.stroke();
+      if (L[i + 1]) label(L[i + 1], p.x, p.y + 82, 28, MUTED, 220);
+    });
+    const pulse = 1 + 0.06 * Math.sin(t * 5), a = easeBack((t - 0.2) / 0.5);
+    vz.shadowColor = ACC; vz.shadowBlur = 50; vz.fillStyle = ACC; vz.beginPath(); vz.arc(cx, cy, 78 * a * pulse, 0, 7); vz.fill(); vz.shadowBlur = 0;
+    if (a > 0.5) label(L[0] || "AI", cx, cy, 30, BG, 140);
+  },
+  table(t, L) {
+    L = L.length ? L.slice(0, 3) : ["id", "name", "value"];
+    const x = 80, y = 70, w = W - 160, rh = 82, cols = L.length;
+    rr(x, y, w, rh, 18); vz.fillStyle = alpha(ACC, 0.18 * easeOut((t - 0.3) / 0.4)); vz.fill();
+    L.forEach((h, c) => { if (t > 0.4) { vz.textAlign = "left"; vz.fillStyle = ACC; vz.font = "700 32px Inter"; vz.textBaseline = "middle"; vz.fillText(h, x + 30 + c * w / cols, y + rh / 2); } });
+    seed = 11;
+    for (let r = 0; r < 5; r++) {
+      const p = easeOut((t - 0.6 - r * 0.15) / 0.4), ry = y + rh + 14 + r * (rh + 10);
+      vz.save(); vz.globalAlpha = p; vz.translate((1 - p) * 120, 0);
+      const hl = Math.floor(t * 1.1) % 5 === r && t > 1.6;
+      rr(x, ry, w, rh, 18); vz.fillStyle = hl ? alpha(ACC, 0.22) : alpha(INK, 0.05); vz.fill();
+      if (hl) { vz.strokeStyle = ACC; vz.lineWidth = 3; vz.stroke(); }
+      for (let c = 0; c < cols; c++) { rr(x + 30 + c * w / cols, ry + rh / 2 - 9, (w / cols - 60) * (0.35 + rnd() * 0.6), 18, 9); vz.fillStyle = alpha(c ? INK : ACC2, c ? 0.28 : 0.7); vz.fill(); }
+      vz.restore();
+    }
+  },
+  chart(t, L) {
+    L = L.length ? L.slice(0, 5) : ["", "", "", "", ""];
+    const n = L.length, base = 560, bw = (W - 160 - (n - 1) * 34) / n;
+    vz.strokeStyle = alpha(INK, 0.2); vz.lineWidth = 3; vz.beginPath(); vz.moveTo(70, base); vz.lineTo(W - 70, base); vz.stroke();
+    L.forEach((l, i) => {
+      const h = (0.3 + (i + 1) / n * 0.62) * 440, p = easeOut((t - 0.4 - i * 0.18) / 0.7), x = 80 + i * (bw + 34);
+      const g = vz.createLinearGradient(0, base - h, 0, base); g.addColorStop(0, ACC); g.addColorStop(1, alpha(ACC2, 0.5));
+      rr(x, base - h * p, bw, h * p, 16); vz.fillStyle = g; vz.fill();
+      if (l) label(l, x + bw / 2, base + 50, 28, MUTED, bw + 20);
+    });
+    const p = easeOut((t - 1.3) / 0.8); if (p > 0) {
+      vz.strokeStyle = INK; vz.lineWidth = 5; vz.setLineDash([14, 12]); vz.beginPath();
+      vz.moveTo(80, base - 120); vz.lineTo(80 + (W - 220) * p, base - 120 - 380 * p); vz.stroke(); vz.setLineDash([]);
+    }
+  },
+  layers(t, L) {
+    L = L.length ? L.slice(0, 4) : ["Foundations", "Core skills", "Projects", "Job ready"];
+    const n = L.length, lh = 112;
+    L.forEach((l, i) => {
+      const k = n - 1 - i, w = 520 + k * 120, x = (W - w) / 2, y = 80 + i * (lh + 22);
+      const p = easeOut((t - 0.4 - k * 0.22) / 0.5), dx = (1 - p) * (k % 2 ? 300 : -300);
+      vz.save(); vz.globalAlpha = p; vz.translate(dx, 0);
+      const top = i === 0 && t > 0.8 + n * 0.22;
+      rr(x, y, w, lh, 24); vz.fillStyle = top ? ACC : alpha(i % 2 ? ACC2 : ACC, 0.2 + k * 0.06); vz.fill();
+      label(l, W / 2, y + lh / 2, 38, top ? BG : INK, w - 40); vz.restore();
+    });
+  },
+  compare(t, L) {
+    L = L.length ? L.slice(0, 3) : ["Option A", "Option B"];
+    const n = L.length, cw = (W - 160 - (n - 1) * 30) / n, y = 90, ch = 430;
+    L.forEach((l, i) => {
+      const x = 80 + i * (cw + 30), p = (t - 0.4 - i * 0.3) / 0.5;
+      const on = t > 0.8 + n * 0.3 && Math.floor(t * 0.9) % n === i;
+      box(x, y, cw, ch, p, on);
+      if (p > 0.3) {
+        vz.fillStyle = on ? ACC : alpha(ACC, 0.3); vz.beginPath(); vz.arc(x + cw / 2, y + 120, 56, 0, 7); vz.fill();
+        label(String(i + 1), x + cw / 2, y + 122, 52, on ? BG : INK, 100);
+        label(l, x + cw / 2, y + 290, 36, INK, cw - 40);
+      }
+    });
+  },
+  none(t) {
+    for (let k = 0; k < 4; k++) {
+      const r = ((t * 90 + k * 90) % 360) + 30;
+      vz.strokeStyle = alpha(ACC, 0.5 * (1 - r / 390)); vz.lineWidth = 5; vz.beginPath(); vz.arc(W / 2, 330, r, 0, 7); vz.stroke();
+    }
+  },
+};
+V.terminal = V.none;
+
+// ---- cinematic camera, light sweep, film grain -----------------------------
+const cam = document.getElementById("cam"), sweep = document.getElementById("sweep");
+// film grain: 4 noise tiles, drawn into the background canvas (a blended overlay layer is ~50ms/frame slower)
+const noise = Array.from({ length: 4 }, () => {
+  const c = document.createElement("canvas"); c.width = 360; c.height = 640; const x = c.getContext("2d"), d = x.createImageData(360, 640);
+  for (let k = 0; k < d.data.length; k += 4) { const v = rnd() * 255; d.data[k] = d.data[k + 1] = d.data[k + 2] = v; d.data[k + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+});
+{ // vignette: drawn once (a static layer is cheap; a CSS gradient re-paints every frame)
+  const v = document.getElementById("vig").getContext("2d");
+  v.translate(540, 860); v.scale(1, 1.45);
+  const g = v.createRadialGradient(0, 0, 380, 0, 0, 900); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.62)");
+  v.fillStyle = g; v.fillRect(-540, -860, 1080, 1920 / 1.45 + 200);
+}
+function camera(s, lt, t) {
+  if (MINIMAL) { cam.style.transform = ""; return; }
+  const k = lt / s.dur, dir = scenes.indexOf(s) % 2 ? 1 : -1;
+  const punch = s.kind === "hook" ? 0.08 * (1 - easeOut(lt / 0.6)) : 0;          // hit on the first word
+  cam.style.transform = `scale(${1.0 + 0.045 * k + punch}) translate(${dir * 14 * k}px, ${-10 * k}px) rotate(${dir * 0.25 * k}deg)`;
+  const sw = clamp(lt / 0.55);                                                     // light sweep on every cut
+  sweep.style.display = sw < 1 ? "block" : "none";
+  sweep.style.background = sw < 1 ? `linear-gradient(105deg, transparent ${sw * 140 - 40}%, ${alpha(ACC, 0.22)} ${sw * 140 - 20}%, transparent ${sw * 140}%)` : "none";
+}
+// ---- captions: the narration, a few words at a time, the spoken word lit up -----
+const capEl = document.getElementById("cap");
+function captions(s, lt) {
+  const text = s.narration, vs = s.vStart || 0, vd = s.vDur || 0;
+  if (!text || !vd) { capEl.innerHTML = ""; return; }
+  const ws = text.split(/\s+/).filter(Boolean);
+  const weight = ws.map((w) => w.length + 2 + (/[.,!?;:]$/.test(w) ? 4 : 0));
+  const total = weight.reduce((a, b) => a + b, 0);
+  let acc = 0; const at = weight.map((w) => { const v = acc / total * vd; acc += w; return v; });
+  const now = lt - vs, cur = Math.max(0, at.findLastIndex((v) => v <= now));
+  if (now < -0.1 || now > vd + 0.4) { capEl.innerHTML = ""; return; }
+  const start = cur - (cur % 4), chunk = ws.slice(start, start + 4);
+  capEl.innerHTML = chunk.map((w, j) => {
+    const k = start + j, on = k === cur, p = easeBack((now - at[k]) / 0.18);
+    return `<span class="${on ? "on" : k < cur ? "said" : ""}" style="transform:scale(${on ? 0.9 + 0.15 * p : 1})">${esc(w)}</span>`;
+  }).join("");
+}
+
+function render(t) {
+  t = clamp(t, 0, TOTAL - 1e-6);
+  const i = scenes.findIndex((s) => t >= s.start && t < s.start + s.dur);
+  const s = scenes[i], lt = t - s.start;
+  if (built !== i) build(i);
+  drawBg(t);
+  camera(s, lt, t);
+  captions(s, lt);
+  segs.forEach((g, k) => (g.style.width = (k < i ? 100 : k > i ? 0 : (lt / s.dur) * 100) + "%"));
+
+  // per-element entrance: rise + fade + un-blur, staggered by data-d
+  for (const el of document.querySelectorAll("[data-d]")) {
+    const p = (lt - +el.dataset.d) / 0.5, e = easeBack(p), o = easeOut(p);
+    el.style.opacity = o;
+    el.style.transform = `translateY(${(1 - e) * 70}px)` + (s.kind === "hook" && el.tagName === "SPAN" ? ` scale(${1 + (1 - o) * 0.4})` : "");
+    el.style.filter = `blur(${(1 - o) * 10}px)`;
+    const bar = el.querySelector(".bar"); if (bar) bar.style.width = easeOut((lt - +el.dataset.d - 0.35) / 0.4) * 100 + "%";
+  }
+  const pill = document.getElementById("pill");
+  if (pill) pill.style.transform = `scale(${1 + 0.045 * Math.sin(lt * 6)})`;
+  const term = document.querySelector(".term pre");
+  if (term) {
+    const n = Math.floor(clamp((lt - 0.6) * 38, 0, s.code.length));
+    term.innerHTML = hilite(s.code.slice(0, n)) + (Math.floor(lt * 2.5) % 2 || n < s.code.length ? '<span class="cur"></span>' : "");
+  }
+  // exit: whole scene lifts and fades in the last 0.35s (not the final scene)
+  const out = i < scenes.length - 1 ? clamp((lt - (s.dur - 0.35)) / 0.35) : 0;
+  const ex = `translateY(${-out * 60}px)`;
+  sceneEl.style.opacity = 1 - out; sceneEl.style.transform = ex;
+  if (term) { term.parentElement.style.opacity = 1 - out; }
+
+  vz.clearRect(0, 0, W, H);
+  if (s.kind !== "code") {
+    vz.save(); vz.globalAlpha = 1 - out;
+    if (s.kind === "point") (V[s.visual] || V.none)(lt, (s.labels || []).filter(Boolean));
+    else if (s.kind === "cta") { vz.translate(0, 330); V.none(lt); }
+    vz.restore();
+  }
+}
+window.render = render;
+</script>
+</body></html>

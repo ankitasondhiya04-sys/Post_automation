@@ -33,14 +33,14 @@ async function call(method, p, params = {}) {
   return j;
 }
 
-async function waitReady(id) {
-  for (let i = 0; i < 30; i++) {
+async function waitReady(id, tries = 30) {
+  for (let i = 0; i < tries; i++) {
     const s = await call("GET", `/${id}`, { fields: "status_code" });
     if (s.status_code === "FINISHED") return;
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram container ${id}: ${s.status_code}`);
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, Number(process.env.IG_POLL_MS || 4000)));
   }
-  throw new Error("Instagram container not ready after 2 minutes");
+  throw new Error(`Instagram container not ready after ${Math.round(tries * 4 / 60)} minutes`);
 }
 
 // Instagram allows a limited number of API posts per 24h (100 today). Check before spending the slot.
@@ -50,20 +50,27 @@ async function publishingQuota() {
   return { used: d.quota_usage ?? 0, total: d.config?.quota_total ?? 100 };
 }
 
-function checkReady(jpgUrls) {
-  if (!process.env.IG_USER_ID || !process.env.IG_ACCESS_TOKEN) throw new Error("Instagram not connected: set IG_USER_ID and IG_ACCESS_TOKEN");
-  if (jpgUrls.length < 2 || jpgUrls.length > 10) throw new Error(`Instagram carousels need 2-10 slides; this post has ${jpgUrls.length}`);
-  const u = new URL(jpgUrls[0]);
+function checkPublicUrl(url) {
+  const u = new URL(url);
   if (u.protocol !== "https:" || /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.)/.test(u.hostname))
     throw new Error(`Instagram can't download slides from ${u.origin}. Set PUBLIC_BASE_URL to a public https address.`);
 }
 
-async function publishCarousel({ jpgUrls, caption }) {
-  if (!live()) return { id: "dry-run-ig", permalink: "(dry run: nothing posted)", published_at: new Date().toISOString() };
-  checkReady(jpgUrls);
-  const uid = process.env.IG_USER_ID;
+function checkConnected() {
+  if (!process.env.IG_USER_ID || !process.env.IG_ACCESS_TOKEN) throw new Error("Instagram not connected: set IG_USER_ID and IG_ACCESS_TOKEN");
+}
+async function checkQuota() {
   const q = await publishingQuota().catch(() => null); // a failed check shouldn't block the post
   if (q && q.used >= q.total) throw new Error(`Instagram daily publishing limit reached (${q.used}/${q.total}). Approve the post again tomorrow to retry.`);
+}
+
+async function publishCarousel({ jpgUrls, caption }) {
+  if (!live()) return { id: "dry-run-ig", permalink: "(dry run: nothing posted)", published_at: new Date().toISOString() };
+  checkConnected();
+  if (jpgUrls.length < 2 || jpgUrls.length > 10) throw new Error(`Instagram carousels need 2-10 slides; this post has ${jpgUrls.length}`);
+  checkPublicUrl(jpgUrls[0]);
+  await checkQuota();
+  const uid = process.env.IG_USER_ID;
 
   const children = [];
   for (const image_url of jpgUrls) {
@@ -78,13 +85,31 @@ async function publishCarousel({ jpgUrls, caption }) {
   return { id: pub.id, permalink: info.permalink || "(published; link not returned)", published_at: new Date().toISOString() };
 }
 
+// Reel: Instagram downloads the MP4 (H.264/AAC, 9:16, max 15 min) from a public URL and processes it.
+async function publishReel({ videoUrl, coverUrl, caption }) {
+  if (!live()) return { id: "dry-run-ig-reel", permalink: "(dry run: nothing posted)", published_at: new Date().toISOString() };
+  checkConnected();
+  checkPublicUrl(videoUrl);
+  await checkQuota();
+  const uid = process.env.IG_USER_ID;
+  const params = { media_type: "REELS", video_url: videoUrl, caption, share_to_feed: "true" };
+  if (coverUrl) params.cover_url = coverUrl;
+  const c = await call("POST", `/${uid}/media`, params);
+  await waitReady(c.id, 75); // video processing can take a few minutes
+  const pub = await call("POST", `/${uid}/media_publish`, { creation_id: c.id });
+  const info = await call("GET", `/${pub.id}`, { fields: "permalink" }).catch(() => ({}));
+  return { id: pub.id, permalink: info.permalink || "(published; link not returned)", published_at: new Date().toISOString() };
+}
+
 // Post stats. Instagram retired "impressions" in 2025; "views" replaced it. If one metric
 // isn't offered for this post, retry with the core set so we still get numbers.
 const METRICS = ["reach", "views", "likes", "comments", "saved", "shares", "total_interactions"];
 const CORE = ["reach", "likes", "comments", "saved", "shares"];
 async function fetchInsights(mediaId) {
   let j;
-  try { j = await call("GET", `/${mediaId}/insights`, { metric: METRICS.join(",") }); }
+  const reel = await call("GET", `/${mediaId}`, { fields: "media_product_type" }).then((m) => m.media_product_type === "REELS").catch(() => false);
+  const metrics = reel ? [...METRICS, "ig_reels_avg_watch_time"] : METRICS;
+  try { j = await call("GET", `/${mediaId}/insights`, { metric: metrics.join(",") }); }
   catch { j = await call("GET", `/${mediaId}/insights`, { metric: CORE.join(",") }); }
   const stats = {};
   for (const m of j.data || []) stats[m.name] = m.values?.[0]?.value ?? m.total_value?.value ?? 0;
@@ -109,4 +134,4 @@ async function refreshToken({ force = false } = {}) {
   return { refreshed: true, expires_in_days: Math.round((j.expires_in || 0) / 86400) };
 }
 
-module.exports = { publishCarousel, fetchInsights, refreshToken, publishingQuota };
+module.exports = { publishCarousel, publishReel, fetchInsights, refreshToken, publishingQuota };

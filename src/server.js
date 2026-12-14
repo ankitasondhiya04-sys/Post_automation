@@ -8,6 +8,9 @@ const { chromium } = require("playwright");
 const db = require("./db");
 const { generate } = require("./generator");
 const { renderDeck, THEMES } = require("./render");
+const { renderReel } = require("./reel");
+const FORMATS = ["reel", "carousel", "both"]; // Instagram: Reel (voice + animation), carousel, or both
+const hasReel = (p) => p.format === "reel" || p.format === "both";
 const scheduler = require("./scheduler");
 const calendar = require("./calendar");
 const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
@@ -40,12 +43,28 @@ async function renderAndSave(post, draft) {
   const r = await renderDeck({ id: renderId, title: draft.title, pillar: post.pillar, theme: post.theme, slides: draft.slides }, OUT, await browser());
   const url = (f) => `${PUBLIC_URL}/out/${renderId}/${f}`;
   const render = {
+    id: renderId,
     jpg_urls: r.files.jpg.map(url),
     preview_urls: r.files.jpg.map((f) => `/out/${renderId}/${f}`),
     pdf_url: `/out/${renderId}/${r.files.pdf}`,
     pdf_path: path.join(r.dir, r.files.pdf),
   };
+  if (hasReel(post)) { render.reel = { status: "rendering" }; reelLater(post.id, renderId, draft, r.dir); }
   return db.update(post.id, { draft, render, status: "ready", error: null });
+}
+
+// Reels take 1-3 minutes (voice + every frame), so they render in the background, one at a time.
+let reelQueue = Promise.resolve();
+function reelLater(postId, renderId, draft, dir) {
+  reelQueue = reelQueue.then(async () => {
+    const p = db.get(postId);
+    if (!p || p.render?.id !== renderId) return; // edited again since: a newer render is queued
+    const reel = await renderReel({ id: renderId, title: draft.title, pillar: p.pillar, theme: p.theme, slides: draft.slides, reel: draft.reel }, dir, await browser())
+      .then((r) => ({ status: "ready", seconds: r.seconds, voice: r.voice, style: r.style, video_url: `${PUBLIC_URL}/out/${renderId}/${r.file}`, cover_url: `${PUBLIC_URL}/out/${renderId}/${r.cover}`, preview_url: `/out/${renderId}/${r.file}` }))
+      .catch((e) => ({ status: "failed", error: e.message }));
+    const now = db.get(postId);
+    if (now?.render?.id === renderId) db.update(postId, { render: { ...now.render, reel }, error: reel.error ? "Reel: " + reel.error : now.error });
+  });
 }
 
 // Calendar imports make samples one at a time in the background; the Studio refreshes itself.
@@ -81,7 +100,7 @@ async function api(req, res, url) {
   if (url.pathname === "/api/config")
     return json(res, 200, {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
-      pillars: PILLARS, themes: Object.keys(THEMES),
+      pillars: PILLARS, themes: Object.keys(THEMES), formats: FORMATS, voice: require("./voice").provider(),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
       instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
@@ -95,7 +114,7 @@ async function api(req, res, url) {
     for (const p of posts) {
       if (db.find(p.topic, p.scheduled_at)) { skipped.push(p.topic); continue; }
       if (b.check) { created.push(p.topic); continue; }
-      const post = db.insert({ id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), format: "carousel", ...p });
+      const post = db.insert({ id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), ...p });
       created.push(post.topic);
       sampleLater(post);
     }
@@ -110,7 +129,7 @@ async function api(req, res, url) {
     if (!b.scheduled_at || isNaN(Date.parse(b.scheduled_at))) return json(res, 400, { error: "Pick a date and time" });
     const post = db.insert({
       id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
-      topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: "carousel",
+      topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: FORMATS.includes(b.format) ? b.format : "reel",
       key_points: b.key_points, extra_notes: b.extra_notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
       offer_id: b.offer_id || "none", theme: b.theme || "night", scheduled_at: new Date(b.scheduled_at).toISOString(),
     });
@@ -129,10 +148,11 @@ async function api(req, res, url) {
     const b = await body(req);
     const fields = {};
     for (const k of ["topic", "pillar", "key_points", "extra_notes", "platforms", "offer_id", "theme"]) if (k in b) fields[k] = b[k];
+    if (FORMATS.includes(b.format)) fields.format = b.format;
     if (b.scheduled_at) fields.scheduled_at = new Date(b.scheduled_at).toISOString();
     let p = db.update(id, { ...fields, status: post.status === "approved" ? "ready" : post.status }); // any edit needs re-approval
     if (b.draft) p = await renderAndSave(p, b.draft);
-    else if ("theme" in b) p = await renderAndSave(p, p.draft);
+    else if (p.draft && (("theme" in b && b.theme !== post.theme) || (fields.format && fields.format !== post.format))) p = await renderAndSave(p, p.draft);
     return json(res, 200, p);
   }
 
@@ -147,6 +167,8 @@ async function api(req, res, url) {
   if (action === "approve" && req.method === "POST") {
     if (!post.render) return json(res, 400, { error: "Generate the sample first" });
     if (!["ready", "failed"].includes(post.status)) return json(res, 409, { error: `Can't approve a ${post.status} post` });
+    if (hasReel(post) && post.platforms.includes("instagram") && post.render.reel?.status !== "ready")
+      return json(res, 409, { error: post.render.reel?.status === "failed" ? "The Reel failed to render: " + post.render.reel.error : "The Reel is still rendering, give it a minute" });
     return json(res, 200, db.update(id, { status: "approved", error: null }));
   }
 
@@ -157,6 +179,7 @@ async function api(req, res, url) {
 
   if (action === "publish-now" && req.method === "POST") {
     if (!["approved", "ready", "failed"].includes(post.status) || !post.render) return json(res, 409, { error: "Approve the sample first" });
+    if (hasReel(post) && post.platforms.includes("instagram") && post.render.reel?.status !== "ready") return json(res, 409, { error: "The Reel isn't ready yet" });
     const p = db.update(id, { status: "approved", scheduled_at: new Date().toISOString() });
     return json(res, 200, await scheduler.publishPost(p));
   }

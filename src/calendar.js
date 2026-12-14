@@ -11,6 +11,7 @@
 //   platforms   instagram | linkedin | both (default: instagram)
 //   theme       night | ember | paper (default: night)
 //   notes       extra notes for the AI (optional)
+//   format      reel | carousel | both (default: reel)
 
 // RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks.
 function parseCsv(text) {
@@ -93,7 +94,10 @@ function toPosts(text, { offers, pillars, themes, timezone, now = new Date() }) 
     const theme = (r.theme || "night").toLowerCase();
     if (!themes.includes(theme)) return bad(`unknown theme "${r.theme}" (use ${themes.join(", ")})`);
 
-    posts.push({ line, topic: r.topic, key_points: keyPoints, extra_notes: r.notes || "", pillar, theme, offer_id: offer.id, platforms: [...new Set(pl)], scheduled_at: when });
+    const format = (r.format || "reel").toLowerCase();
+    if (!["reel", "carousel", "both"].includes(format)) return bad(`unknown format "${r.format}" (use reel, carousel or both)`);
+
+    posts.push({ line, format, topic: r.topic, key_points: keyPoints, extra_notes: r.notes || "", pillar, theme, offer_id: offer.id, platforms: [...new Set(pl)], scheduled_at: when });
   });
   return { posts, errors };
 }
