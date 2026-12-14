@@ -124,25 +124,102 @@ async function piperSpeak(texts, dir, lang) {
   return clips;
 }
 
-async function elevenlabs(text, tmp, lang) {
-  // eleven_v3 speaks Hindi with the same voice; ELEVENLABS_VOICE_ID_HI lets you pick a native Hindi voice instead
-  const voice = (lang === "hi" && process.env.ELEVENLABS_VOICE_ID_HI) || process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM"; // "Rachel", a premade female narrator. Better: an Indian-English female voice from the Voice Library, or a clone of your own voice
-  const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
-  // v3 performs audio tags like [curious] / [whispers]; older models get SSML pauses and no tags
-  const input = model.includes("v3")
+// ElevenLabs settings. ELEVENLABS_VOICE_ID / _HI: your voice clones (e.g. "Ankita" for English, "Anki" for Hindi).
+const elVoice = (lang) => (lang === "hi" && process.env.ELEVENLABS_VOICE_ID_HI) || process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM"; // "Rachel" if none set
+// tried in order: a model the account can't use (400/404/422) falls through to the next one
+const elModels = () => [...new Set([process.env.ELEVENLABS_MODEL || "eleven_v4", "eleven_v3"])];
+const actsTags = (model) => /v3|v4/.test(model); // v3/v4 perform [curious] / [whispers] audio tags
+function elInput(text, model) {
+  return actsTags(model)
     ? text.replace(/\[pause\]/gi, "...")
     : text.replace(/\[pause\]/gi, ' <break time="0.5s" /> ').replace(CUE_RE, "");
-  const settings = model.includes("v3") ? { stability: 0.5 } : { stability: 0.4, similarity_boost: 0.8, style: 0.45, use_speaker_boost: true };
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
-    method: "POST",
-    headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ text: input, model_id: model, voice_settings: settings }),
-  });
-  if (!r.ok) throw new Error(`ElevenLabs: ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+const elSettings = (model) => (actsTags(model) ? { stability: 0.5 } : { stability: 0.4, similarity_boost: 0.8, style: 0.45, use_speaker_boost: true });
+
+async function elPost(endpoint, text, lang) {
+  let last;
+  for (const model of elModels()) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${elVoice(lang)}${endpoint}?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ text: elInput(text, model), model_id: model, voice_settings: elSettings(model) }),
+    });
+    if (r.ok) return r;
+    last = new Error(`ElevenLabs (${model}): ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if (![400, 404, 422].includes(r.status)) break; // auth, quota, outage: another model won't help
+  }
+  throw last;
+}
+
+async function elevenlabs(text, tmp, lang) {
+  const r = await elPost("", text, lang);
   fs.writeFileSync(tmp + ".mp3", Buffer.from(await r.arrayBuffer()));
   const pcm = await toPcm(tmp + ".mp3");
   const seconds = pcm.length / 2 / RATE;
   return { pcm, seconds, phrases: [{ text: spokenText(text), start: 0, end: seconds }] };
+}
+
+// ElevenLabs alignment (one entry per character) -> spoken words with times. Tags like [curious] and
+// pure punctuation ("...") are not words.
+function alignmentWords(al, offset = 0) {
+  const words = [];
+  const chars = al?.characters || [];
+  let cur = null;
+  const flush = () => {
+    if (cur && /[\p{L}\p{N}]/u.test(cur.w) && !/^\[.*\]$/.test(cur.w)) words.push(cur);
+    cur = null;
+  };
+  let inTag = false;
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i], s = al.character_start_times_seconds[i] + offset, e = al.character_end_times_seconds[i] + offset;
+    if (c === "[") { flush(); inTag = true; continue; }
+    if (inTag) { if (c === "]") inTag = false; continue; }
+    if (/\s/.test(c) || c === "<") { flush(); continue; }
+    if (!cur) cur = { w: "", start: s, end: e };
+    cur.w += c; cur.end = e;
+  }
+  flush();
+  return words.map((w) => ({ ...w, w: w.w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, "") })).filter((w) => w.w && w.end > w.start);
+}
+
+// mono 16-bit PCM -> .wav file
+function writeWav(file, pcm) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24);
+  h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  fs.writeFileSync(file, Buffer.concat([h, pcm]));
+}
+
+// The whole script in ONE take (one natural performance, like the voice-overs you approved), with exact
+// word timings from ElevenLabs' /with-timestamps, then cut into scenes like an uploaded voice-over.
+// Long scripts go in a few takes of whole scenes (the API has a per-request text limit).
+const TAKE_CHARS = Number(process.env.ELEVENLABS_TAKE_CHARS || 2400);
+async function elevenlabsOneTake(texts, dir, lang) {
+  const takes = [[]];
+  let len = 0;
+  for (const t of texts.filter(Boolean)) {
+    if (len && len + t.length > TAKE_CHARS) { takes.push([]); len = 0; }
+    takes[takes.length - 1].push(t); len += t.length + 2;
+  }
+  const pcms = [], words = [];
+  let offset = 0;
+  for (const [i, take] of takes.entries()) {
+    if (!take.length) continue;
+    const r = await elPost("/with-timestamps", take.join("\n\n"), lang);
+    const j = await r.json();
+    const mp3 = path.join(dir, `take-${i}.mp3`);
+    fs.writeFileSync(mp3, Buffer.from(j.audio_base64, "base64"));
+    const pcm = await toPcm(mp3, 0, { keepTiming: true });
+    words.push(...alignmentWords(j.alignment || j.normalized_alignment, offset));
+    pcms.push(pcm, silence(0.3));
+    offset += pcm.length / 2 / RATE + 0.3;
+  }
+  const file = path.join(dir, "voice.wav");
+  writeWav(file, Buffer.concat(pcms));
+  const { split } = require("./voiceover"); // loaded here: voiceover.js requires this file
+  const out = await split({ file, words }, texts, lang);
+  return out.clips;
 }
 
 // Returns { provider, clips: [{ pcm|null, seconds, phrases: [{text, start, end}] }] } for each narration, in order.
@@ -153,6 +230,8 @@ async function speakAll(texts, { lang = "en" } = {}) {
     texts = texts.map((t) => (t || "").trim());
     if (p === "none") return { provider: p, clips: texts.map(() => ({ pcm: null, seconds: 0, phrases: [] })) };
     if (p === "piper") return { provider: p, clips: await piperSpeak(texts, dir, lang) };
+    // one take for the whole script (set ELEVENLABS_ONE_TAKE=false for one request per scene)
+    if (process.env.ELEVENLABS_ONE_TAKE !== "false") return { provider: p, clips: await elevenlabsOneTake(texts, dir, lang) };
     const clips = [];
     for (let i = 0; i < texts.length; i++) clips.push(texts[i] ? await elevenlabs(texts[i], path.join(dir, String(i)), lang) : { pcm: null, seconds: 0, phrases: [] });
     return { provider: p, clips };
@@ -161,4 +240,4 @@ async function speakAll(texts, { lang = "en" } = {}) {
   }
 }
 
-module.exports = { speakAll, provider, spokenText, phrases, toPcm, RATE };
+module.exports = { speakAll, provider, spokenText, phrases, toPcm, RATE, alignmentWords, writeWav };

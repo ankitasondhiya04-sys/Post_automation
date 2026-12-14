@@ -51,7 +51,7 @@
 </head>
 <body>
 <header>
-  <h1>datawithanki <span>Studio</span></h1>
+  <h1>datawithanki <span>Studio</span> <a href="/reels" style="font-size:13px;font-weight:600;margin-left:10px">Reel Studio →</a></h1>
   <div class="badges" id="badges"></div>
 </header>
 <main>
@@ -134,6 +134,7 @@ async function init() {
   const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
   $("[name=when]").value = toLocalInput(d.toISOString());
   await load();
+  if (location.hash.length > 1) show(location.hash.slice(1)); // opened from Reel Studio
 }
 function offerHint() {
   const o = cfg.offers.find((x) => x.id === $("#offer").value);

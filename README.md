@@ -19,6 +19,19 @@ Nothing is ever published without your approval, and any edit after approval sen
    Scheduler (every minute)  ──►  Instagram carousel  +  LinkedIn PDF post
 ```
 
+## Reel Studio: trending AI + data Reels and posts (http://localhost:3000/reels)
+
+A focused page for making content fast:
+
+1. **Trending in AI & data**: Claude searches the web for this week's AI and data news and suggests 8 Reel ideas, each with why it's trending, a hook, key points and source links (needs `ANTHROPIC_API_KEY`; saved for 12 h, **Refresh** searches again; add a focus like "AI agents"). Without a key you get evergreen ideas, clearly marked.
+2. **Make it** (or **Edit first** to change the points). Pick **Reel + post** (default), **Reel** or **Post** (carousel: Instagram carousel + LinkedIn PDF), and **English** (default), **Hindi** or **Both**.
+3. The Reel is the explainer style, read by your ElevenLabs clone in one take ("Ankita" for English, "Anki" for Hindi; set `ELEVENLABS_VOICE_ID` / `_HI`). Captions follow the exact word timings.
+4. Review: play the Reel, swipe the slides, read the caption. **Redo with feedback**, **+ Hindi/English version**, **My voice** (upload your own recording), **⬇ MP4 / PDF**, then **Approve**. Nothing is published without approval (and nothing at all while `DRY_RUN=true`).
+
+**⚡ Auto: top trending** makes the most timely idea you haven't made yet. To have it happen every day, set `AUTO_REEL_TIME=09:30` (and `AUTO_REEL_LANGUAGE`, `AUTO_POST_FORMAT`): each morning a fresh Reel + post is waiting for your approval. From a terminal or cron: `npm run reel:make -- --trending [--lang both] [--focus "AI agents"] [--wait]`, or `--topic "What is RAG?" --points "one; two; three"`.
+
+**Start it by double-clicking** `Reel Studio.command` (Mac) or `Reel Studio.bat` (Windows): it installs everything the first time, starts the app and opens Reel Studio in your browser. (Mac: if it says it can't be opened, right-click it > Open once.)
+
 ## Reels: voice-over + cinematic animation (the main Instagram format)
 
 Every new post is a **Reel** by default (pick *Reel + carousel* or *Carousel* per post). Claude writes it like a short explainer film:

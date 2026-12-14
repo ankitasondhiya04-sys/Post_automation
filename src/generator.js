@@ -169,6 +169,25 @@ async function callClaude(prompt, feedback) {
   return draft;
 }
 
+// offline explainer script: the key points build up as a checklist, one per scene, then a recap
+function demoExplainer(post, points) {
+  const short = (p) => {
+    let w = p.replace(/[.:;,]+$/, "").split(/\s+/);
+    if (w.length > 7) { w = w.slice(0, 7); while (w.length > 3 && /^(a|an|the|it|what|of|to|and|or|in|on|is|for|with|by)$/i.test(w.at(-1))) w.pop(); }
+    return w.join(" ");
+  };
+  const pts = points.slice(0, 5), labels = pts.map(short);
+  const hook = (post.extra_notes || "").match(/Hook idea:\s*(.+)/)?.[1]?.trim() || `${post.topic}?`.replace(/\?+$/, "?");
+  const chapter = (i) => (i === 0 ? "WHY" : i === pts.length - 1 ? "EXAMPLE" : "HOW");
+  return {
+    hook, hook_label: post.topic, series: "AI SIMPLIFIED",
+    scenes: [
+      ...pts.map((p, i) => ({ headline: labels[i], narration: p, chapter: chapter(i), beat: "checklist", labels: labels.slice(0, i + 1), lines: [], visual: "none" })),
+      { headline: "Quick recap", narration: `So: ${labels.join(", ")}.`, chapter: "RECAP", beat: "checklist", labels, lines: [], visual: "none" },
+    ],
+  };
+}
+
 function demoDraft(post, offer) {
   const points = post.key_points.split(/\n+/).map((s) => s.replace(/^[-*•\d.)\s]+/, "").trim()).filter(Boolean);
   const words = post.topic.split(" ");
@@ -185,7 +204,7 @@ function demoDraft(post, offer) {
     ig_hashtags: ["#datawithanki", "#dataengineering", "#sql", "#learndata"],
     linkedin_text: `${post.topic}, explained simply.\n\n${points.map((p) => "• " + p).join("\n")}\n\n${offer?.linkedin_cta || ""}\n\nWhat confused you most when you learned this?\n\n#dataengineering #datawithanki`,
     linkedin_doc_title: `${post.topic}: ${slides.length + 1}-slide guide`,
-    reel: {
+    reel: (post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? demoExplainer(post, points) : {
       hook: words.length > 6 ? words.slice(0, 5).join(" ") + "…" : post.topic,
       scenes: points.slice(0, 5).map((p, i) => ({ headline: p.split(/[:.]/)[0].split(" ").slice(0, 7).join(" "), lines: p.includes(":") ? [p.split(":").slice(1).join(":").trim()] : [], visual: ["layers", "pipeline", "table", "chart", "network"][i % 5], labels: [] })),
     },

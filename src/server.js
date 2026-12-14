@@ -19,6 +19,7 @@ const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
 const { STYLES: REEL_STYLES } = require("./reel");
 const { DEFAULT_REEL_STYLE } = require("./generator"); // explainer unless REEL_STYLE says otherwise
 const DEFAULT_THEME = process.env.DEFAULT_THEME || "light"; // look of new posts: light, night, ember or paper
+const trends = require("./trends");
 
 const PORT = Number(process.env.PORT || 3000);
 const OUT = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "out");
@@ -81,6 +82,58 @@ function sampleLater(post) {
   queue = queue.then(() => makeSample(db.get(post.id)).catch((e) => db.update(post.id, { status: "draft", error: e.message })));
 }
 
+// Reel Studio: a post from a topic idea. format: reel | carousel | both. language: en | hi | both.
+// Not scheduled for a real time yet unless given: it sits as a sample until you approve + schedule it.
+function zonedParts(d, tz) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+  return Object.fromEntries(f.formatToParts(d).map((x) => [x.type, +x.value]));
+}
+// next free "HH:MM" slot in the Studio's time zone, from tomorrow on
+function nextSlot(hhmm = process.env.REEL_POST_TIME || "19:00") {
+  const [h, mi] = hhmm.split(":").map(Number);
+  const p = zonedParts(new Date(Date.now() + 864e5), TIMEZONE);
+  return calendar.zonedToUtc(p.year, p.month, p.day, h || 19, mi || 0, TIMEZONE);
+}
+function createFromIdea(b) {
+  const points = Array.isArray(b.key_points) ? b.key_points.join("\n") : String(b.key_points || "");
+  if (!b.topic || !points.trim()) throw Object.assign(new Error("Topic and key points are required"), { status: 400 });
+  const notes = [b.extra_notes, b.hook && `Hook idea: ${b.hook}`, b.why_trending && `Why it's trending now: ${b.why_trending}`,
+    b.sources?.length && `Sources: ${b.sources.map((x) => x.url || x).join(" ")}`].filter(Boolean).join("\n");
+  return langsOf(b.language || "en").map((language) => db.insert({
+    id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
+    topic: String(b.topic).trim(), pillar: PILLARS.includes(b.pillar) ? b.pillar : PILLARS[2],
+    format: FORMATS.includes(b.format) ? b.format : "both", language,
+    reel_style: REEL_STYLES.includes(b.reel_style) ? b.reel_style : DEFAULT_REEL_STYLE,
+    key_points: points, extra_notes: notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
+    offer_id: b.offer_id || "none", theme: b.theme || DEFAULT_THEME,
+    scheduled_at: b.scheduled_at && !isNaN(Date.parse(b.scheduled_at)) ? new Date(b.scheduled_at).toISOString() : nextSlot(),
+  }));
+}
+// Auto mode: take the most timely trending topic you haven't made yet and make it (as a sample, never published unapproved).
+async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "" } = {}) {
+  const { topics } = await trends.trending({ focus });
+  const made = new Set(db.all().map((p) => p.topic.toLowerCase()));
+  const pick = topics.find((t) => !made.has(t.topic.toLowerCase()));
+  if (!pick) throw new Error("You've already made every topic in the current trending list. Refresh it for new ones.");
+  const posts = createFromIdea({ ...pick, language, format });
+  posts.forEach((p) => sampleLater(p));
+  return { topic: pick, posts };
+}
+// AUTO_REEL_TIME=09:30 -> every day at that time (Studio time zone) a trending Reel + post is drafted for you to approve.
+let autoDay = "";
+function autoDaily() {
+  const at = process.env.AUTO_REEL_TIME;
+  if (!at) return;
+  setInterval(() => {
+    const p = zonedParts(new Date(), TIMEZONE);
+    const day = `${p.year}-${p.month}-${p.day}`, now = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+    if (now < at.padStart(5, "0") || autoDay === day) return;
+    autoDay = day;
+    autoMake().then((r) => console.log(`Auto: drafting "${r.topic.topic}"`)).catch((e) => console.error("Auto draft failed:", e.message));
+  }, 60e3);
+  console.log(`Auto: a trending Reel + post is drafted every day at ${at} (${TIMEZONE}).`);
+}
+
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 async function rawBody(req, max) {
   const parts = [];
@@ -134,6 +187,22 @@ async function api(req, res, url) {
       sampleLater(post);
     }
     return json(res, 200, { created, skipped, timezone: TIMEZONE, check: !!b.check });
+  }
+
+  // Trending AI + data topics (cached; ?fresh=1 searches again)
+  if (url.pathname === "/api/trends" && req.method === "GET") {
+    try { return json(res, 200, await trends.trending({ focus: url.searchParams.get("focus") || "", fresh: url.searchParams.get("fresh") === "1" })); }
+    catch (e) { return json(res, 502, { error: e.message }); }
+  }
+  // Reel Studio: make a Reel / carousel post from an idea (drafted in the background)
+  if (url.pathname === "/api/ideas" && req.method === "POST") {
+    let posts;
+    try { posts = createFromIdea(await body(req)); } catch (e) { return json(res, e.status || 500, { error: e.message }); }
+    posts.forEach((p) => sampleLater(p));
+    return json(res, 200, { posts });
+  }
+  if (url.pathname === "/api/ideas/auto" && req.method === "POST") {
+    try { return json(res, 200, await autoMake(await body(req))); } catch (e) { return json(res, 400, { error: e.message }); }
   }
 
   if (url.pathname === "/api/posts" && req.method === "GET") return json(res, 200, db.all());
@@ -253,6 +322,7 @@ http
       if (url.pathname === "/health") return json(res, 200, { ok: true });
       if (!authed(req)) { res.writeHead(401, { "WWW-Authenticate": 'Basic realm="datawithanki studio"' }); return res.end("Login required"); }
       if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+      if (url.pathname === "/reels") return serveFile(res, STATIC, "reels.html");
       return serveFile(res, STATIC, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
     } catch (e) {
       console.error(e);
@@ -261,7 +331,9 @@ http
   })
   .listen(PORT, () => {
     console.log(`datawithanki Studio on http://localhost:${PORT}  (public: ${PUBLIC_URL})`);
+    console.log(`Reel Studio:  http://localhost:${PORT}/reels`);
     console.log(process.env.DRY_RUN !== "false" ? "DRY RUN: nothing will really be posted. Set DRY_RUN=false to go live." : "LIVE: approved posts will be published.");
     if (!process.env.ANTHROPIC_API_KEY) console.log("No ANTHROPIC_API_KEY: using offline demo drafts.");
     scheduler.start();
+    autoDaily();
   });
