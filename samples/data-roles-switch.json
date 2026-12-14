@@ -1,0 +1,20 @@
+{
+  "id": "sample-data-roles-switch",
+  "title": "Data analyst vs analytics engineer vs data engineer",
+  "pillar": "Career & Interviews",
+  "theme": "night",
+  "slides": [
+    { "type": "cover", "kicker": "Switching into data", "title": "3 data jobs. *Which one* is yours?", "subtitle": "Data analyst, analytics engineer or data engineer, explained in one swipe each." },
+    { "type": "text", "title": "Think of a *Swiggy* order", "body": "The data engineer makes sure every order lands in the warehouse. The analytics engineer turns it into clean tables. The analyst tells the business what it means.", "note": "Same data. Three different jobs." },
+    { "type": "bullets", "title": "Data *analyst*", "bullets": ["Answers business questions", "Tools: SQL, Excel, Power BI / Tableau", "Key skill: storytelling with numbers"], "note": "You'll enjoy it if you like explaining." },
+    { "type": "bullets", "title": "Analytics *engineer*", "bullets": ["Turns raw tables into clean, tested models analysts trust", "Tools: SQL, dbt, data modelling, git"], "note": "You'll enjoy it if you like organising." },
+    { "type": "bullets", "title": "Data *engineer*", "bullets": ["Moves and stores data reliably, at scale", "Tools: SQL, Python, Airflow, cloud, warehouses"], "note": "You'll enjoy it if you like building systems." },
+    { "type": "text", "title": "Notice what's in *all three*?", "body": "SQL. Every one of these roles starts there. Learn SQL first, then choose your path.", "note": "No need to pick a role before you start." },
+    { "type": "bullets", "title": "How to *choose*", "bullets": ["Love explaining? *Data analyst*", "Love organising? *Analytics engineer*", "Love building systems? *Data engineer*"] },
+    { "type": "cta", "title": "Want the *full* version?", "keyword": "ROADMAP", "offer": "my free *Data & AI Roadmap 2027* (PDF)" }
+  ],
+  "ig_caption": "Data analyst vs analytics engineer vs data engineer: which data role should you switch into?\n\nIf you're in testing, support or Excel-heavy work and want a data job, these 3 roles get mixed up all the time.\n\n→ Data analyst: answers business questions (SQL, Excel, Power BI)\n→ Analytics engineer: builds clean, tested tables people trust (SQL, dbt)\n→ Data engineer: moves and stores data at scale (SQL, Python, Airflow, cloud)\n\nThe common start for all three is SQL. Pick the rest by what you enjoy: explaining, organising or building.\n\nComment ROADMAP and I'll DM you my free Data & AI Roadmap 2027 (PDF).\n\nSave this + send it to a friend who's learning data.",
+  "ig_hashtags": ["#datawithanki", "#dataanalyst", "#dataengineering", "#analyticsengineering", "#careerswitch"],
+  "linkedin_text": "\"Should I become a data analyst or a data engineer?\"\n\nIt's the question I hear most from people trying to switch into data. And the honest answer is: you don't have to decide on day one.\n\nHere's how the three roles really differ:\n\n• Data analyst: answers business questions. SQL, Excel, Power BI or Tableau, and the skill of telling a story with numbers.\n\n• Analytics engineer: turns raw tables into clean, tested models that analysts can trust. SQL, dbt, data modelling, git.\n\n• Data engineer: moves and stores data reliably at scale. SQL, Python, Airflow, cloud and warehouses.\n\nWhat do they share? SQL. All three start there.\n\nSo start with SQL, then choose by what you enjoy:\n→ explaining → analyst\n→ organising → analytics engineer\n→ building systems → data engineer\n\nI put the full step-by-step plan for all three paths in a free roadmap PDF. It's in my Featured section.\n\nWhich of the three are you leaning towards, and why?\n\n#dataengineering #dataanalytics #careerswitch",
+  "linkedin_doc_title": "Data analyst vs analytics engineer vs data engineer: 8-slide guide"
+}

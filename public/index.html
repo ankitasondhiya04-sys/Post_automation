@@ -42,6 +42,9 @@
   .hint { font-size:12px; color:var(--muted); margin-top:6px; }
   .empty { color:var(--muted); text-align:center; padding:60px 20px; }
   a { color:var(--accent); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; margin-top:14px; }
+  .stats div { background:#0E1626; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:12px; color:var(--muted); }
+  .stats b { display:block; font-size:18px; color:var(--ink); }
   details summary { cursor:pointer; color:var(--muted); font-size:13px; margin-top:14px; }
 </style>
 </head>
@@ -78,6 +81,13 @@
         <button class="full" id="createBtn">Create sample post</button>
         <div class="err" id="createErr"></div>
       </form>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Import a content calendar</h2>
+      <div class="hint">A CSV with <b>date, time, topic, key_points</b> (+ optional pillar, offer, platforms, theme, notes). Claude writes a sample for every row; each one still needs your approval. Example: <code>samples/content-calendar.csv</code></div>
+      <input type="file" id="csv" accept=".csv,text/csv" style="margin-top:12px">
+      <div class="row" style="margin-top:10px"><button class="ghost" id="csvCheck" type="button">Check</button><button id="csvImport" type="button">Import + write samples</button></div>
+      <div class="hint" id="csvOut"></div><div class="err" id="csvErr"></div>
     </div>
     <div class="list" id="list"></div>
   </section>
@@ -144,6 +154,10 @@ function show(id) {
       <div class="hint">${p.render.preview_urls.length} slides · <a href="${p.render.pdf_url}" target="_blank">LinkedIn PDF</a></div>` : `<div class="hint">No sample yet.</div>`}
     ${p.error ? `<div class="err">${esc(p.error)}</div>` : ""}
     ${p.result ? `<div class="hint">${Object.entries(p.result).map(([k, v]) => `${k}: ${v.permalink?.startsWith("http") ? `<a href="${v.permalink}" target="_blank">view post</a>` : esc(v.permalink)}`).join(" · ")}</div>` : ""}
+
+    ${p.insights ? `<div class="stats">${[["reach","Reach"],["views","Views"],["likes","Likes"],["comments","Comments"],["saved","Saves"],["shares","Shares"],["save_rate","Save+share %"]].filter(([k]) => p.insights[k] != null).map(([k, l]) => `<div><b>${p.insights[k]}</b>${l}</div>`).join("")}</div>
+      <div class="hint">Instagram stats from ${fmt(p.insights.checked_at)}</div>` : ""}
+    ${p.result?.instagram?.id && !p.result.instagram.id.startsWith("dry-run") ? `<div class="actions"><button class="ghost" data-a="insights">${p.insights ? "Refresh" : "Pull"} Instagram stats</button></div>` : ""}
 
     ${p.draft ? `
     <label>Instagram caption</label><textarea id="igc" ${locked ? "disabled" : ""} style="min-height:160px">${esc(d.ig_caption)}</textarea>
@@ -218,6 +232,20 @@ $("#f").onsubmit = async (e) => {
   } catch (err) { $("#createErr").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Create sample post";
 };
+async function importCsv(check) {
+  const file = $("#csv").files[0];
+  $("#csvOut").textContent = ""; $("#csvErr").textContent = "";
+  if (!file) return ($("#csvErr").textContent = "Choose a CSV file first");
+  try {
+    const r = await api("/api/calendar/import", { method: "POST", body: { csv: await file.text(), check } });
+    $("#csvOut").innerHTML = `${check ? "Ready to import" : "Imported"} ${r.created.length} post(s) (times in ${esc(r.timezone)})` +
+      (r.skipped.length ? ` · skipped ${r.skipped.length} already in the Studio` : "") +
+      (check || !r.created.length ? "" : ". Samples are being written one by one; this list refreshes on its own.");
+    if (!check) await load();
+  } catch (e) { $("#csvErr").textContent = e.message; }
+}
+$("#csvCheck").onclick = () => importCsv(true);
+$("#csvImport").onclick = () => importCsv(false);
 setInterval(() => !document.querySelector("[data-a]:disabled") && load(), 30000);
 init();
 </script>

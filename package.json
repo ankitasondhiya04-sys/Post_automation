@@ -6,9 +6,12 @@
   "scripts": {
     "start": "node --no-warnings src/server.js",
     "setup": "npx playwright install chromium",
-    "render:sample": "node src/render.js samples/sql-window-functions.json data/out"
+    "render:sample": "node src/render.js samples/sql-window-functions.json data/out",
+    "import:calendar": "node src/import-calendar.js"
   },
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "dependencies": {
     "pdf-lib": "^1.17.1",
     "playwright": "1.50.0"

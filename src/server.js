@@ -9,6 +9,8 @@ const db = require("./db");
 const { generate } = require("./generator");
 const { renderDeck, THEMES } = require("./render");
 const scheduler = require("./scheduler");
+const calendar = require("./calendar");
+const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
 
 const PORT = Number(process.env.PORT || 3000);
 const OUT = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "out");
@@ -46,6 +48,12 @@ async function renderAndSave(post, draft) {
   return db.update(post.id, { draft, render, status: "ready", error: null });
 }
 
+// Calendar imports make samples one at a time in the background; the Studio refreshes itself.
+let queue = Promise.resolve();
+function sampleLater(post) {
+  queue = queue.then(() => makeSample(db.get(post.id)).catch((e) => db.update(post.id, { status: "draft", error: e.message })));
+}
+
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 async function body(req) {
   let s = "";
@@ -75,8 +83,24 @@ async function api(req, res, url) {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
       pillars: PILLARS, themes: Object.keys(THEMES),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
-      instagram: !!process.env.IG_ACCESS_TOKEN, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
+      instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
+
+  // Body: { csv: "...", check: true } -> only validate.  Without check -> create posts + samples.
+  if (url.pathname === "/api/calendar/import" && req.method === "POST") {
+    const b = await body(req);
+    const { posts, errors } = calendar.toPosts(b.csv || "", { offers: OFFERS, pillars: PILLARS, themes: Object.keys(THEMES), timezone: TIMEZONE });
+    if (errors.length) return json(res, 400, { error: "Fix these rows, nothing was imported:\n" + errors.join("\n"), errors });
+    const created = [], skipped = [];
+    for (const p of posts) {
+      if (db.find(p.topic, p.scheduled_at)) { skipped.push(p.topic); continue; }
+      if (b.check) { created.push(p.topic); continue; }
+      const post = db.insert({ id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), format: "carousel", ...p });
+      created.push(post.topic);
+      sampleLater(post);
+    }
+    return json(res, 200, { created, skipped, timezone: TIMEZONE, check: !!b.check });
+  }
 
   if (url.pathname === "/api/posts" && req.method === "GET") return json(res, 200, db.all());
 
@@ -135,6 +159,11 @@ async function api(req, res, url) {
     if (!["approved", "ready", "failed"].includes(post.status) || !post.render) return json(res, 409, { error: "Approve the sample first" });
     const p = db.update(id, { status: "approved", scheduled_at: new Date().toISOString() });
     return json(res, 200, await scheduler.publishPost(p));
+  }
+
+  if (action === "insights" && req.method === "POST") {
+    try { return json(res, 200, await scheduler.pullInsights(post)); }
+    catch (e) { return json(res, 400, { error: e.message }); }
   }
 
   json(res, 404, { error: "not found" });
