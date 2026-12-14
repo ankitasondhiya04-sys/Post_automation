@@ -98,7 +98,7 @@ npm start              # open http://localhost:3000
 
 With an empty `.env` it runs in **dry run + demo drafts** mode: you can create, preview, approve and "publish" posts and nothing leaves your machine. Add keys one by one:
 
-1. **`ANTHROPIC_API_KEY`** (console.anthropic.com → API keys, with prepaid credits): Claude writes every post in your voice (`config/style-guide.md`). This uses **Claude API credits, which are separate from a Claude.ai Pro/Max subscription**. Default model `claude-opus-5-5` (best quality, roughly ₹8–20 per post including the Reel script). Set `ANTHROPIC_MODEL=claude-sonnet-5-5` for about half the cost.
+1. **`ANTHROPIC_API_KEY`** (console.anthropic.com → API keys, with prepaid credits): Claude writes every post in your voice (`config/style-guide.md`). This uses **Claude API credits, which are separate from a Claude.ai Pro/Max subscription**. Default model `claude-opus-5-5` (best quality, roughly ₹8–20 per post including the Reel script). Set `ANTHROPIC_MODEL=claude-sonnet-5-5` for about half the cost. If Opus is busy or down, the app retries it (with backoff) and then falls back to Sonnet automatically (`ANTHROPIC_FALLBACK_MODELS`); bad keys or bad requests stop at once instead of burning credits. Run `npm test` to check this logic.
 2. **Instagram**: switch @datawithanki to a Professional (Creator) account → developers.facebook.com → create an app → add *Instagram API with Instagram Login* → generate a token with `instagram_business_basic`, `instagram_business_content_publish` and `instagram_business_manage_insights` → put `IG_USER_ID` and `IG_ACCESS_TOKEN` in `.env`. The app refreshes the long-lived token weekly and keeps the fresh one in `data/` across restarts.
 3. **LinkedIn**: create a free "datawithanki" LinkedIn Page (the developer app must belong to a Page) → linkedin.com/developers → create an app → add *Share on LinkedIn* and *Sign In with LinkedIn using OpenID Connect* → generate a token with `w_member_social openid profile` → `LINKEDIN_ACCESS_TOKEN`. Tokens last 60 days, so regenerate them before they run out.
 4. Set **`PUBLIC_BASE_URL`** to an internet-reachable https address (Instagram downloads the slide images from there) and set **`STUDIO_PASSWORD`**.
@@ -120,6 +120,7 @@ src/generator.js         Claude (Opus 5.5, structured JSON) → Reel script + sl
 src/reel.js              Reel script → voice → frame-by-frame animation → 1080x1920 MP4 (ffmpeg)
 src/templates/reel.html  the Reel look: kinetic type, captions, motion graphics, cinematic/minimal styles
 src/templates/reel-film.html  the 3D film style (three.js, served to the page by src/reel.js)
+src/llm.js               retries, timeouts and model fallback for Claude calls (tests in test/)
 src/voice.js             narration: ElevenLabs, Piper (free, offline) or none
 src/calendar.js          content calendar CSV → scheduled posts
 src/render.js            slide JSON → PNG/JPEG (Instagram) + PDF (LinkedIn) with Playwright

@@ -8,6 +8,9 @@ const STYLE = fs.readFileSync(path.join(__dirname, "..", "config", "style-guide.
 const Anthropic = require("@anthropic-ai/sdk");
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 const EFFORT = process.env.ANTHROPIC_EFFORT || "high"; // low | medium | high | xhigh | max
+// Tried in order when the main model keeps failing (rate limit, overload, outage).
+const FALLBACK_MODELS = (process.env.ANTHROPIC_FALLBACK_MODELS ?? "claude-sonnet-5-5").split(",").map((m) => m.trim()).filter(Boolean);
+const { withFallback } = require("./llm");
 
 const VISUALS = ["pipeline", "network", "table", "chart", "terminal", "layers", "compare", "corrupt", "lineage", "checks", "none"];
 const str = { type: "string" };
@@ -83,7 +86,8 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 ${SCHEMA}`;
 }
 
-const client = () => new Anthropic(); // reads ANTHROPIC_API_KEY
+// reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models
+const client = () => new Anthropic({ maxRetries: 0, timeout: 10 * 60 * 1000 });
 
 async function callClaude(prompt, feedback) {
   const messages = [{ role: "user", content: prompt }];
@@ -91,9 +95,11 @@ async function callClaude(prompt, feedback) {
     messages.push({ role: "assistant", content: feedback.previous });
     messages.push({ role: "user", content: `Revise it. Ankita's feedback: ${feedback.text}\n\nReturn the full JSON again.` });
   }
-  const msg = await client().beta.messages
+  const api = client();
+  const { result: msg, model } = await withFallback([MODEL, ...FALLBACK_MODELS], (model, signal) =>
+    api.beta.messages
     .stream({
-      model: MODEL,
+      model,
       max_tokens: 32000,
       thinking: { type: "adaptive" },
       output_config: { effort: EFFORT, format: { type: "json_schema", schema: DRAFT_SCHEMA } },
@@ -101,12 +107,15 @@ async function callClaude(prompt, feedback) {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       messages,
-    })
-    .finalMessage();
+    }, { signal })
+    .finalMessage(),
+    { retries: Number(process.env.ANTHROPIC_RETRIES ?? 2), timeoutMs: Number(process.env.ANTHROPIC_TIMEOUT_S ?? 300) * 1000 });
   if (msg.stop_reason === "refusal") throw new Error("Claude declined this topic. Try rewording the key points.");
   if (msg.stop_reason === "max_tokens") throw new Error("Claude's draft was cut off. Try again with fewer key points.");
   const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  return JSON.parse(text);
+  const draft = JSON.parse(text);
+  if (model !== MODEL) draft._model = model; // shown so you know a fallback wrote it
+  return draft;
 }
 
 function demoDraft(post, offer) {

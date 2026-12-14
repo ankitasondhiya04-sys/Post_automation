@@ -9,7 +9,8 @@
     "render:sample": "node src/render.js samples/sql-window-functions.json data/out",
     "import:calendar": "node src/import-calendar.js",
     "setup:voice": "bash scripts/setup-voice.sh",
-    "render:reel": "node src/reel.js samples/bad-data-what-if.json data/out"
+    "render:reel": "node src/reel.js samples/bad-data-what-if.json data/out",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=22.5"
