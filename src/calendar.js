@@ -9,7 +9,7 @@
 //   pillar      one of the Studio pillars (default: first)
 //   offer       offer id or Instagram keyword: ROADMAP, SQL, CALL, AUTOMATE, none (default: none)
 //   platforms   instagram | linkedin | both (default: instagram)
-//   theme       night | ember | paper (default: night)
+//   theme       light | night | ember | paper (default: light)
 //   notes       extra notes for the AI (optional)
 //   format      reel | carousel | both (default: reel)
 //   language    en | hi | both (default: en; both = one English and one Hindi post; also English / Hindi)
@@ -53,7 +53,7 @@ function zonedToUtc(y, mo, d, h, mi, tz) {
 
 const PLATFORMS = { instagram: ["instagram"], ig: ["instagram"], linkedin: ["linkedin"], li: ["linkedin"], both: ["instagram", "linkedin"] };
 
-function toPosts(text, { offers, pillars, themes, timezone, now = new Date() }) {
+function toPosts(text, { offers, pillars, themes, timezone, defaultTheme = "light", now = new Date() }) {
   const rows = parseCsv(text);
   if (rows.length < 2) return { posts: [], errors: ["The CSV needs a header row and at least one post"] };
   const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[\s-]+/g, "_"));
@@ -92,7 +92,7 @@ function toPosts(text, { offers, pillars, themes, timezone, now = new Date() }) 
 
     const pillar = r.pillar ? pillars.find((p) => p.toLowerCase() === r.pillar.toLowerCase()) : pillars[0];
     if (!pillar) return bad(`unknown pillar "${r.pillar}" (use ${pillars.join(", ")})`);
-    const theme = (r.theme || "night").toLowerCase();
+    const theme = (r.theme || defaultTheme).toLowerCase();
     if (!themes.includes(theme)) return bad(`unknown theme "${r.theme}" (use ${themes.join(", ")})`);
 
     const format = (r.format || "reel").toLowerCase();

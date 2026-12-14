@@ -11,6 +11,8 @@ const TEMPLATE = fs.readFileSync(path.join(__dirname, "templates", "slide.html")
 const THEMES = {
   night: { bg: "#0B1220", panel: "#141E33", ink: "#F4F6FB", muted: "#93A0BC", accent: "#2EE6A8", accent2: "#5B8CFF" },
   ember: { bg: "#140F0B", panel: "#231912", ink: "#FBF5EE", muted: "#BFA996", accent: "#FFB547", accent2: "#FF6B4A" },
+  // clean white, for a light Reel / carousel
+  light: { bg: "#FAFAF8", panel: "#FFFFFF", ink: "#0F172A", muted: "#64748B", accent: "#0E9F6E", accent2: "#4F46E5" },
   paper: { bg: "#F6F4EE", panel: "#E9E5DA", ink: "#14161C", muted: "#5E6472", accent: "#0F8F6A", accent2: "#3B5BDB" },
 };
 

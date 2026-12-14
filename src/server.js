@@ -16,6 +16,7 @@ const langsOf = (v) => (v === "both" ? LANGUAGES : [LANGUAGES.includes(v) ? v : 
 const scheduler = require("./scheduler");
 const calendar = require("./calendar");
 const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
+const DEFAULT_THEME = process.env.DEFAULT_THEME || "light"; // look of new posts: light, night, ember or paper
 
 const PORT = Number(process.env.PORT || 3000);
 const OUT = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "out");
@@ -111,7 +112,7 @@ async function api(req, res, url) {
   if (url.pathname === "/api/config")
     return json(res, 200, {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
-      pillars: PILLARS, themes: Object.keys(THEMES), formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
+      pillars: PILLARS, themes: Object.keys(THEMES), defaultTheme: DEFAULT_THEME, formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
       instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
@@ -119,7 +120,7 @@ async function api(req, res, url) {
   // Body: { csv: "...", check: true } -> only validate.  Without check -> create posts + samples.
   if (url.pathname === "/api/calendar/import" && req.method === "POST") {
     const b = await body(req);
-    const { posts, errors } = calendar.toPosts(b.csv || "", { offers: OFFERS, pillars: PILLARS, themes: Object.keys(THEMES), timezone: TIMEZONE });
+    const { posts, errors } = calendar.toPosts(b.csv || "", { offers: OFFERS, pillars: PILLARS, themes: Object.keys(THEMES), timezone: TIMEZONE, defaultTheme: DEFAULT_THEME });
     if (errors.length) return json(res, 400, { error: "Fix these rows, nothing was imported:\n" + errors.join("\n"), errors });
     const created = [], skipped = [];
     for (const row of posts) for (const language of langsOf(row.language)) {
@@ -143,7 +144,7 @@ async function api(req, res, url) {
       id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
       topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: FORMATS.includes(b.format) ? b.format : "reel", language,
       key_points: b.key_points, extra_notes: b.extra_notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
-      offer_id: b.offer_id || "none", theme: b.theme || "night", scheduled_at: new Date(b.scheduled_at).toISOString(),
+      offer_id: b.offer_id || "none", theme: b.theme || DEFAULT_THEME, scheduled_at: new Date(b.scheduled_at).toISOString(),
     }));
     // the first one is drafted now (so you see it), any second language is drafted in the background
     made.slice(1).forEach((p) => sampleLater(p));

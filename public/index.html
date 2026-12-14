@@ -123,7 +123,7 @@ async function init() {
     `<span class="badge ${cfg.linkedin ? "on" : ""}">LinkedIn ${cfg.linkedin ? "connected" : "not connected"}</span>`,
   ].join("");
   $("#pillar").innerHTML = cfg.pillars.map((p) => `<option>${esc(p)}</option>`).join("");
-  $("#theme").innerHTML = cfg.themes.map((t) => `<option>${t}</option>`).join("");
+  $("#theme").innerHTML = cfg.themes.map((t) => `<option ${t === cfg.defaultTheme ? "selected" : ""}>${t}</option>`).join("");
   $("#offer").innerHTML = cfg.offers.map((o) => `<option value="${o.id}">${esc(o.label)}</option>`).join("");
   $("#offer").onchange = offerHint; offerHint();
   const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
