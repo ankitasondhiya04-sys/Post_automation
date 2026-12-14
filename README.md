@@ -44,7 +44,7 @@ The renderer (`src/reel.js` + `src/templates/reel.html`) turns that into a 1080�
 
 Optional: put royalty-free music you have the rights to at `config/reel-music.mp3`. It plays quietly under the voice. (The Instagram API can't attach songs from Instagram's music library.)
 
-Try it: `npm run render:reel` renders `samples/data-roles-switch.json` to `data/out/sample-data-roles-switch/reel.mp4`. A 50-second Reel takes 2–6 minutes to render. It happens in the background, and the post can only be approved once its Reel is ready.
+Try it: `npm run render:reel` renders `samples/bad-data-what-if.json` to `data/out/sample-bad-data-what-if/reel.mp4`. A 50-second Reel takes 2–6 minutes to render. It happens in the background, and the post can only be approved once its Reel is ready.
 
 ## Content calendar import
 

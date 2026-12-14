@@ -1,0 +1,42 @@
+{
+  "id": "sample-bad-data-what-if",
+  "title": "What if bad data reaches the business?",
+  "pillar": "DE Fundamentals",
+  "theme": "night",
+  "key_points": [
+    "Bad data means wrong, missing, duplicate or outdated values.",
+    "When corrupted data reaches the business, decisions get made on wrong numbers, and usually nobody notices straight away.",
+    "Customer details stored wrongly (the same customer twice, a wrong phone number, a missing address) means wrong deliveries, double messages and wrong customer counts.",
+    "Data lineage means tracing a number back through every step to where it came from, so you can find the source of an error.",
+    "Data quality checks are rules (not empty, valid format, no duplicates) that stop bad data before it reaches dashboards."
+  ],
+  "slides": [
+    { "type": "cover", "kicker": "Data quality", "title": "What if the data is *quietly* wrong?", "subtitle": "What bad data does to a business, and how teams catch it." },
+    { "type": "bullets", "title": "Bad data looks *normal*", "bullets": ["Wrong values", "Missing values", "Duplicates", "Outdated values"], "note": "It doesn't crash. It just sits in your tables." },
+    { "type": "text", "title": "One customer, *two* records", "body": "Same person saved twice, one with an old phone number and no address. Now deliveries go wrong, messages go out twice, and customer counts are off.", "note": "Every report built on top inherits the mistake." },
+    { "type": "text", "title": "Data *lineage*", "body": "Tracing a number back through every step (app, pipeline, warehouse, dashboard) to where it came from.", "note": "It's how you find the source of an error, instead of guessing." },
+    { "type": "bullets", "title": "Data quality *checks*", "bullets": ["Not empty", "Valid format", "No duplicates"], "note": "Rules that stop bad data before it reaches a dashboard." },
+    { "type": "cta", "title": "Want the *full* version?", "keyword": "ROADMAP", "offer": "my free *Data & AI Roadmap 2027* (PDF)" }
+  ],
+  "reel": {
+    "hook": "What if your data is *quietly* wrong?",
+    "hook_narration": "[curious] What if the numbers your whole company trusts... are quietly wrong? [pause] And nobody knows.",
+    "scenes": [
+      { "headline": "Bad data doesn't *crash*", "lines": ["Wrong", "Missing", "Duplicate", "Outdated"], "visual": "corrupt", "labels": ["customer", "phone", "city"],
+        "narration": "[softly] Here's the thing about bad data. It doesn't crash anything. [serious] A wrong value, a missing one, a duplicate... it just sits there, looking completely normal." },
+      { "headline": "One customer. *Two* records.", "lines": ["Old phone number", "No address"], "visual": "compare", "labels": ["Priya, new number", "Priya, old number, no address"],
+        "narration": "[curious] Picture this. The same customer, saved twice. One copy has her old phone number. The other? No address at all." },
+      { "headline": "Now it reaches the *business*", "lines": ["Wrong deliveries", "Double messages", "Wrong customer counts"], "visual": "chart", "labels": ["Orders", "Customers", "Revenue"],
+        "narration": "[serious] You know what happens next? Deliveries go to the wrong place. She gets every message twice. And the customer count in the meeting... is just wrong. [pause] Nobody notices. Not straight away." },
+      { "headline": "So where did it *start*?", "lines": ["Trace it back, step by step"], "visual": "lineage", "labels": ["App", "Pipeline", "Warehouse", "Dashboard"],
+        "narration": "[curious] So how do you find where it went wrong? [excited] You follow the number backwards. Dashboard, warehouse, pipeline, app. That's called data lineage." },
+      { "headline": "Catch it *before* the dashboard", "visual": "checks", "labels": ["Not empty", "Valid phone format", "No duplicate customers", "Valid dates"],
+        "narration": "[excited] And the real fix? Data quality checks. Simple rules, like no empty fields, valid formats, no duplicates, [serious] that stop bad data before it ever reaches a dashboard." }
+    ],
+    "cta_narration": "[softly] If this made sense, comment ROADMAP, and I'll send you my free Data and AI roadmap. Follow for more."
+  },
+  "ig_caption": "What if your company's data is quietly wrong? Data quality, explained simply.\n\nBad data doesn't crash anything. A duplicate customer, an old phone number, a missing address... and suddenly deliveries go wrong, messages go out twice and the numbers in the meeting are off.\n\n→ Data lineage: trace a number back to where it came from\n→ Data quality checks: stop bad data before it reaches a dashboard\n\nComment ROADMAP and I'll DM you my free Data & AI Roadmap 2027 (PDF).\n\nSave this + send it to a friend who works with data.",
+  "ig_hashtags": ["#datawithanki", "#dataquality", "#dataengineering", "#datalineage", "#learndata"],
+  "linkedin_text": "What if the numbers your company trusts are quietly wrong?\n\nBad data rarely breaks anything. That's what makes it dangerous. A duplicate customer, an old phone number, a missing address: each one looks normal in a table.\n\nThen it reaches the business:\n• deliveries go to the wrong place\n• the same customer gets every message twice\n• the customer count in the meeting is wrong\n\nTwo ideas every data team leans on:\n\n• Data lineage: tracing a number back through every step (app, pipeline, warehouse, dashboard) to find where the error started.\n• Data quality checks: simple rules like not empty, valid format and no duplicates that stop bad data before it reaches a dashboard.\n\nI put the full learning path in a free roadmap PDF. It's in my Featured section.\n\nWhat's the worst bad-data surprise you've seen at work?\n\n#dataquality #dataengineering #datalineage",
+  "linkedin_doc_title": "What if bad data reaches the business? A 6-slide guide"
+}

@@ -278,6 +278,84 @@ const V = {
     }
   },
 };
+// ---- data-quality visuals: corrupted rows, lineage trace, quality checks ----
+const BAD = "#FF5C7A";
+V.corrupt = function (t, L) {
+  L = L.length ? L.slice(0, 3) : ["customer", "phone", "city"];
+  const x = 80, y = 60, w = W - 160, rh = 84, cols = L.length, cw = w / cols;
+  rr(x, y, w, rh, 18); vz.fillStyle = alpha(ACC, 0.16 * easeOut((t - 0.2) / 0.4)); vz.fill();
+  vz.textAlign = "left"; vz.textBaseline = "middle"; vz.font = "700 32px Inter";
+  L.forEach((h, c) => { if (t > 0.3) { vz.fillStyle = ACC; vz.fillText(h, x + 30 + c * cw, y + rh / 2); } });
+  seed = 21;
+  const bad = [[1, 1], [3, 0], [2, 2], [4, 1]]; // which cells break, one after another
+  for (let r = 0; r < 5; r++) {
+    const p = easeOut((t - 0.45 - r * 0.12) / 0.4), ry = y + rh + 12 + r * (rh + 10);
+    vz.save(); vz.globalAlpha = p;
+    const rowBad = bad.some(([br, bc], k) => br === r && t > 1.3 + k * 0.45);
+    rr(x, ry, w, rh, 18); vz.fillStyle = rowBad ? alpha(BAD, 0.14) : alpha(INK, 0.05); vz.fill();
+    if (rowBad) { vz.strokeStyle = alpha(BAD, 0.8); vz.lineWidth = 3; vz.stroke(); }
+    for (let c = 0; c < cols; c++) {
+      const k = bad.findIndex(([br, bc]) => br === r && bc === c), cx = x + 30 + c * cw;
+      const broken = k >= 0 && t > 1.3 + k * 0.45;
+      if (broken) {
+        const jit = Math.sin(t * 60 + r * 7) > 0.6 ? (rnd() - 0.5) * 14 : 0; // glitch jitter
+        vz.fillStyle = BAD; vz.font = "800 30px JetBrains Mono, monospace";
+        vz.fillText(["NULL", "#ERR!", "???", "0000"][k % 4], cx + jit, ry + rh / 2);
+        vz.font = "700 32px Inter";
+      } else { rr(cx, ry + rh / 2 - 9, (cw - 60) * (0.35 + rnd() * 0.55), 18, 9); vz.fillStyle = alpha(c ? INK : ACC2, c ? 0.28 : 0.7); vz.fill(); }
+    }
+    vz.restore();
+  }
+  if (t > 1.3 && Math.sin(t * 9) > 0.85) { vz.fillStyle = alpha(BAD, 0.07); vz.fillRect(0, 0, W, H); } // red flicker
+};
+V.lineage = function (t, L) {
+  L = L.length ? L.slice(0, 4) : ["App", "Pipeline", "Warehouse", "Dashboard"];
+  const n = L.length, y = 300, xs = L.map((_, i) => 140 + i * ((W - 280) / (n - 1)));
+  // forward flow, then a red error travels downstream, then we trace it back (lineage) to its source
+  const fwd = clamp((t - 0.6) / 1.4), back = clamp((t - 2.4) / 1.2);
+  for (let i = 0; i < n - 1; i++) {
+    vz.strokeStyle = alpha(INK, 0.18); vz.lineWidth = 6; vz.beginPath(); vz.moveTo(xs[i] + 62, y); vz.lineTo(xs[i + 1] - 62, y); vz.stroke();
+  }
+  const ex = xs[0] + (xs[n - 1] - xs[0]) * easeOut(fwd);
+  if (fwd > 0 && back === 0) { vz.fillStyle = BAD; vz.shadowColor = BAD; vz.shadowBlur = 30; vz.beginPath(); vz.arc(ex, y, 14, 0, 7); vz.fill(); vz.shadowBlur = 0; }
+  if (back > 0) { // the trace: a glowing line drawn right-to-left
+    const bx = xs[n - 1] - (xs[n - 1] - xs[0]) * easeOut(back);
+    vz.strokeStyle = ACC; vz.lineWidth = 8; vz.shadowColor = ACC; vz.shadowBlur = 24;
+    vz.beginPath(); vz.moveTo(xs[n - 1], y + 1); vz.lineTo(bx, y + 1); vz.stroke(); vz.shadowBlur = 0;
+  }
+  xs.forEach((x, i) => {
+    const a = easeBack((t - 0.2 - i * 0.15) / 0.4); if (a <= 0) return;
+    const hit = fwd > 0 && ex >= x - 10 && back < 1, found = back >= 1 && i === 0;
+    vz.fillStyle = PANEL; vz.strokeStyle = found ? ACC : hit ? BAD : alpha(ACC, 0.5); vz.lineWidth = found || hit ? 6 : 4;
+    vz.beginPath(); vz.arc(x, y, 60 * a, 0, 7); vz.fill(); vz.stroke();
+    if (found) { vz.strokeStyle = alpha(ACC, 0.5 * (1 - ((t * 1.5) % 1))); vz.beginPath(); vz.arc(x, y, 60 + ((t * 1.5) % 1) * 60, 0, 7); vz.stroke(); }
+    label(L[i], x, y + 110, 30, found ? ACC : MUTED, 220);
+    label(hit && !found ? "!" : String(i + 1), x, y + 2, 40, hit && !found ? BAD : INK, 80);
+  });
+  if (back >= 1) label("Found the source", W / 2, y - 140, 40, ACC, 700);
+};
+V.checks = function (t, L) {
+  L = L.length ? L.slice(0, 4) : ["No empty emails", "Phone has 10 digits", "No duplicate customers", "Dates are valid"];
+  L.forEach((l, i) => {
+    const y = 60 + i * 140, p = easeOut((t - 0.4 - i * 0.35) / 0.4);
+    const fail = i === L.length - 2, done = t > 0.9 + i * 0.35;
+    vz.save(); vz.globalAlpha = p; vz.translate((1 - p) * 80, 0);
+    rr(80, y, W - 160, 112, 24); vz.fillStyle = done && fail ? alpha(BAD, 0.14) : alpha(INK, 0.06); vz.fill();
+    vz.strokeStyle = done ? (fail ? BAD : alpha(ACC, 0.7)) : alpha(INK, 0.15); vz.lineWidth = 3; vz.stroke();
+    // tick / cross
+    vz.beginPath(); vz.arc(150, y + 56, 30, 0, 7); vz.fillStyle = done ? (fail ? BAD : ACC) : alpha(INK, 0.15); vz.fill();
+    if (done) {
+      vz.strokeStyle = BG; vz.lineWidth = 7; vz.lineCap = "round"; vz.beginPath();
+      if (fail) { vz.moveTo(138, y + 44); vz.lineTo(162, y + 68); vz.moveTo(162, y + 44); vz.lineTo(138, y + 68); }
+      else { vz.moveTo(136, y + 57); vz.lineTo(147, y + 68); vz.lineTo(166, y + 45); }
+      vz.stroke();
+    }
+    vz.textAlign = "left"; vz.textBaseline = "middle"; vz.font = "700 36px Inter"; vz.fillStyle = INK; vz.fillText(l, 210, y + 56);
+    vz.restore();
+  });
+  const blocked = t > 1.2 + (L.length - 2) * 0.35;
+  if (blocked) label("Bad data stopped before the dashboard", W / 2, 60 + L.length * 140 + 30, 32, BAD, 900);
+};
 V.terminal = V.none;
 
 // ---- cinematic camera, light sweep, film grain -----------------------------
@@ -305,19 +383,33 @@ function camera(s, lt, t) {
 }
 // ---- captions: the narration, a few words at a time, the spoken word lit up -----
 const capEl = document.getElementById("cap");
+// Words get their time from the voice's phrase timings (pauses included); groups of <=4 words never cross a pause.
+function captionWords(s) {
+  if (s._words) return s._words;
+  const phrases = s.phrases?.length ? s.phrases : [{ text: s.narration || "", start: 0, end: s.vDur || 0 }];
+  const words = [];
+  phrases.forEach((ph, pi) => {
+    const ws = String(ph.text).split(/\s+/).filter(Boolean);
+    const weight = ws.map((w) => w.length + 2 + (/[.,!?;:]$/.test(w) ? 3 : 0));
+    const total = weight.reduce((a, b) => a + b, 0) || 1;
+    let acc = 0;
+    ws.forEach((w, j) => { words.push({ w, at: ph.start + (acc / total) * (ph.end - ph.start), pi, j }); acc += weight[j]; });
+  });
+  // group: new group at each phrase start or every 4 words
+  let g = -1;
+  words.forEach((x, k) => { if (k === 0 || x.pi !== words[k - 1].pi || x.j % 4 === 0) g++; x.g = g; });
+  return (s._words = words);
+}
 function captions(s, lt) {
-  const text = s.narration, vs = s.vStart || 0, vd = s.vDur || 0;
-  if (!text || !vd) { capEl.innerHTML = ""; return; }
-  const ws = text.split(/\s+/).filter(Boolean);
-  const weight = ws.map((w) => w.length + 2 + (/[.,!?;:]$/.test(w) ? 4 : 0));
-  const total = weight.reduce((a, b) => a + b, 0);
-  let acc = 0; const at = weight.map((w) => { const v = acc / total * vd; acc += w; return v; });
-  const now = lt - vs, cur = Math.max(0, at.findLastIndex((v) => v <= now));
-  if (now < -0.1 || now > vd + 0.4) { capEl.innerHTML = ""; return; }
-  const start = cur - (cur % 4), chunk = ws.slice(start, start + 4);
-  capEl.innerHTML = chunk.map((w, j) => {
-    const k = start + j, on = k === cur, p = easeBack((now - at[k]) / 0.18);
-    return `<span class="${on ? "on" : k < cur ? "said" : ""}" style="transform:scale(${on ? 0.9 + 0.15 * p : 1})">${esc(w)}</span>`;
+  const vs = s.vStart || 0, vd = s.vDur || 0;
+  if (!s.narration || !vd) { capEl.innerHTML = ""; return; }
+  const words = captionWords(s), now = lt - vs;
+  if (now < -0.1 || now > vd + 0.5 || !words.length) { capEl.innerHTML = ""; return; }
+  const cur = Math.max(0, words.findLastIndex((x) => x.at <= now));
+  const group = words.filter((x) => x.g === words[cur].g);
+  capEl.innerHTML = group.map((x) => {
+    const k = words.indexOf(x), on = k === cur, p = easeBack((now - x.at) / 0.18);
+    return `<span class="${on ? "on" : k < cur ? "said" : ""}" style="transform:scale(${on ? 0.9 + 0.15 * p : 1})">${esc(x.w)}</span>`;
   }).join("");
 }
 

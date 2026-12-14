@@ -116,9 +116,10 @@ async function renderReel(deck, outDir, browser) {
     const spoken = await voice.speakAll(script.narration);
     const LEAD = 0.25, TAIL = 0.45;
     const timing = spoken.clips.map((c, i) => {
-      if (!c.seconds) return { narration: script.narration[i] };
+      if (!c.seconds) return { narration: voice.spokenText(script.narration[i]) };
       const dur = Math.max(i === 0 ? 2.2 : 2.6, LEAD + c.seconds + TAIL);
-      return { dur, vStart: LEAD, vDur: c.seconds, narration: script.narration[i] };
+      // phrases: when each spoken phrase starts/ends, so captions follow the voice (pauses included)
+      return { dur, vStart: LEAD, vDur: c.seconds, narration: voice.spokenText(script.narration[i]), phrases: c.phrases };
     });
     await page.setContent(buildHtml(deck, timing), { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
