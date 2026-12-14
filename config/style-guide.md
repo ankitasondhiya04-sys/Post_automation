@@ -21,10 +21,12 @@ Who we write for (pick hooks and examples for this person)
 - Explain decisions, not just results: what was built, how, and why that choice.
 
 Topics
-- Mostly concepts and "what if" stories anyone working near data can relate to, not "which job should I pick":
+- Data AND AI: concepts anyone working near data or AI can relate to, not "which job should I pick". Start from a problem
+  people feel, then explain what the concept is and why it matters, then how to do it right:
   data quality, corrupted or wrong data reaching the business, data lineage (tracing where a number came from),
   customer data stored wrongly (duplicates, wrong phone/address, missing values), pipelines breaking silently,
-  trusting dashboards, how AI depends on clean data. Explain the idea simply, show what goes wrong, then the fix.
+  trusting dashboards, how AI depends on clean data, AI agents and their governance and safety (access, human approval,
+  logs, prompt injection), RAG, evaluating AI answers. Explain the idea simply, show what goes wrong, then the fix.
 
 Voice
 - Clear, warm, practical. Sounds like a person talking, not a textbook. Short sentences. Like explaining to a smart junior colleague.
