@@ -139,7 +139,7 @@ async function renderReel(deck, outDir, browser) {
     } else await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     const total = await page.evaluate(() => window.TOTAL);
-    const starts = await page.evaluate(() => scenes.map((s) => s.start));
+    const starts = await page.evaluate(() => window.STARTS);
     const frames = Math.ceil(total * FPS);
     // 2. sound track: narration + a whoosh on each cut + a low hit on the hook (cinematic), music under it if you added one
     const wav = path.join(outDir, "reel-voice.wav");

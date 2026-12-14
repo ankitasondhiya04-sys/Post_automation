@@ -75,7 +75,7 @@ for (const s of scenes) {
   s.dur = s.kind === "hook" ? 2.6 : s.kind === "cta" ? 4.2 : clamp(2.2 + words * 0.17, 3, 7.5);
 }
 let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
-window.TOTAL = acc;
+window.TOTAL = acc; window.STARTS = scenes.map((s) => s.start);
 // which 3D set each scene uses
 const SET = { corrupt: "wall", table: "wall", terminal: "wall", compare: "cards", lineage: "path", pipeline: "path", network: "path", checks: "gate", layers: "gate", chart: "city", none: "city" };
 scenes.forEach((s) => (s.set = s.kind === "hook" ? "city" : s.kind === "cta" ? "cta" : s.kind === "code" ? "wall" : SET[s.visual] || "city"));

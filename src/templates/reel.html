@@ -85,7 +85,7 @@ for (const s of scenes) {
   s.dur = s.kind === "hook" ? 2.6 : s.kind === "cta" ? 4.2 : clamp(2.2 + words * 0.17 + (s.code ? Math.min(3, s.code.length * 0.03) : 0), 3, 7.5);
 }
 let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
-window.TOTAL = acc;
+window.TOTAL = acc; window.STARTS = scenes.map((s) => s.start);
 document.getElementById("segs").innerHTML = scenes.map(() => "<div class=seg><i></i></div>").join("");
 const segs = [...document.querySelectorAll(".seg i")];
 
