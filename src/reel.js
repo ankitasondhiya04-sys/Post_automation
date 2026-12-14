@@ -53,7 +53,8 @@ function reelScript(deck) {
     narration: [
       reel.hook_narration || plain(reel.hook),
       ...reel.scenes.slice(0, 8).map((sc) => sc.narration || [plain(sc.headline), ...(sc.lines || []).map(plain)].join(". ")),
-      reel.cta_narration || fallbackCta,
+      // with a recorded voice-over the CTA is silent unless the recording says it
+      reel.cta_narration || (deck.voiceover ? "" : fallbackCta),
     ],
     hook: reel.hook,
     kicker: cover.kicker || "",
@@ -147,13 +148,15 @@ async function renderReel(deck, outDir, browser) {
   try {
     // 1. voice first: its length sets how long each scene stays on screen
     const script = reelScript(deck);
-    const spoken = await voice.speakAll(script.narration, { lang: deck.language === "hi" ? "hi" : "en" });
+    const lang = deck.language === "hi" ? "hi" : "en";
+    // a recorded voice-over (yours, or an ElevenLabs file) is cut to the scenes; otherwise text-to-speech
+    const spoken = deck.voiceover ? await require("./voiceover").split(deck.voiceover, script.narration, lang) : await voice.speakAll(script.narration, { lang });
     const LEAD = 0.25, TAIL = 0.45;
     const timing = spoken.clips.map((c, i) => {
       if (!c.seconds) return { narration: voice.spokenText(script.narration[i]) };
       const dur = Math.max(i === 0 ? 2.2 : 2.6, LEAD + c.seconds + TAIL);
       // phrases: when each spoken phrase starts/ends, so captions follow the voice (pauses included)
-      return { dur, vStart: LEAD, vDur: c.seconds, narration: voice.spokenText(script.narration[i]), phrases: c.phrases };
+      return { dur, vStart: LEAD, vDur: c.seconds, narration: c.text || voice.spokenText(script.narration[i]), phrases: c.phrases };
     });
     const html = buildHtml(deck, timing);
     const FPS = fpsFor(script.style);

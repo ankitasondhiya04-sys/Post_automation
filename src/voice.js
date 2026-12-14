@@ -52,8 +52,9 @@ function run(cmd, args, input) {
 }
 
 // any audio file -> raw PCM s16le mono 44.1k, trimmed of leading/trailing silence, optional pitch shift (semitones)
-function toPcm(file, semitones = 0) {
-  const trim = "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse";
+// keepTiming: decode as-is (a recorded voice-over whose word timings must not shift)
+function toPcm(file, semitones = 0, { keepTiming = false } = {}) {
+  const trim = keepTiming ? "anull" : "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse";
   const f = Math.pow(2, semitones / 12);
   const pitch = semitones ? `,asetrate=${Math.round(RATE * f)},aresample=${RATE},atempo=${(1 / f).toFixed(4)}` : "";
   return run(FFMPEG, ["-v", "error", "-i", file, "-af", `aresample=${RATE},${trim}${pitch}`, "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-"]);
@@ -160,4 +161,4 @@ async function speakAll(texts, { lang = "en" } = {}) {
   }
 }
 
-module.exports = { speakAll, provider, spokenText, phrases, RATE };
+module.exports = { speakAll, provider, spokenText, phrases, toPcm, RATE };

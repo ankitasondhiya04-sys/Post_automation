@@ -19,6 +19,9 @@ const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
 
 const PORT = Number(process.env.PORT || 3000);
 const OUT = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "out");
+// your own recorded voice-overs (or ElevenLabs files) for Reels; never served publicly
+const VOICEOVERS = path.join(process.env.DATA_DIR || path.join(__dirname, "..", "data"), "voiceovers");
+const AUDIO_EXT = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/webm": "webm" };
 const PUBLIC_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const PASSWORD = process.env.STUDIO_PASSWORD || "";
 const OFFERS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config", "offers.json"), "utf8")).offers;
@@ -61,7 +64,7 @@ function reelLater(postId, renderId, draft, dir) {
   reelQueue = reelQueue.then(async () => {
     const p = db.get(postId);
     if (!p || p.render?.id !== renderId) return; // edited again since: a newer render is queued
-    const reel = await renderReel({ id: renderId, title: draft.title, pillar: p.pillar, theme: p.theme, slides: draft.slides, reel: draft.reel, language: p.language || "en" }, dir, await browser())
+    const reel = await renderReel({ id: renderId, title: draft.title, pillar: p.pillar, theme: p.theme, slides: draft.slides, reel: draft.reel, language: p.language || "en", voiceover: draft.voiceover }, dir, await browser())
       .then((r) => ({ status: "ready", seconds: r.seconds, voice: r.voice, style: r.style, video_url: `${PUBLIC_URL}/out/${renderId}/${r.file}`, cover_url: `${PUBLIC_URL}/out/${renderId}/${r.cover}`, preview_url: `/out/${renderId}/${r.file}` }))
       .catch((e) => ({ status: "failed", error: e.message }));
     const now = db.get(postId);
@@ -76,6 +79,12 @@ function sampleLater(post) {
 }
 
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+async function rawBody(req, max) {
+  const parts = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) throw new Error("file too large"); parts.push(c); }
+  return Buffer.concat(parts);
+}
 async function body(req) {
   let s = "";
   for await (const c of req) { s += c; if (s.length > 1e6) throw new Error("body too large"); }
@@ -162,7 +171,8 @@ async function api(req, res, url) {
       try { p = await makeSample(p); } catch (e) { p = db.update(id, { error: e.message }); }
       return json(res, 200, p);
     }
-    if (b.draft) p = await renderAndSave(p, b.draft);
+    // the voice-over file is server-side state: keep the stored one, never a path sent by the browser
+    if (b.draft) p = await renderAndSave(p, { ...b.draft, voiceover: post.draft?.voiceover });
     else if (p.draft && (("theme" in b && b.theme !== post.theme) || (fields.format && fields.format !== post.format))) p = await renderAndSave(p, p.draft);
     return json(res, 200, p);
   }
@@ -173,6 +183,29 @@ async function api(req, res, url) {
     const feedback = b.feedback && post.draft ? { text: b.feedback, previous: JSON.stringify(post.draft) } : null;
     try { return json(res, 200, await makeSample(db.update(id, { status: "draft" }), feedback)); }
     catch (e) { return json(res, 200, db.update(id, { status: "draft", error: e.message })); }
+  }
+
+  // Upload your own voice-over (body = the audio file). The Reel is cut to it: scenes and captions follow your voice.
+  if (action === "voiceover" && (req.method === "POST" || req.method === "DELETE")) {
+    if (post.status === "published" || post.status === "publishing") return json(res, 409, { error: "Already published" });
+    if (!post.draft) return json(res, 400, { error: "Generate the sample first, then record its script" });
+    const draft = { ...post.draft };
+    const old = draft.voiceover?.file && path.resolve(draft.voiceover.file);
+    if (old && old.startsWith(path.resolve(VOICEOVERS) + path.sep)) fs.rmSync(old, { force: true });
+    delete draft.voiceover;
+    if (req.method === "POST") {
+      const ext = AUDIO_EXT[(req.headers["content-type"] || "").split(";")[0].trim()];
+      if (!ext) return json(res, 400, { error: "Upload an audio file (mp3, wav, m4a, aac, ogg or webm)" });
+      const audio = await rawBody(req, 40e6);
+      fs.mkdirSync(VOICEOVERS, { recursive: true });
+      const file = path.join(VOICEOVERS, `${id}-${crypto.randomBytes(3).toString("hex")}.${ext}`);
+      fs.writeFileSync(file, audio);
+      let name = "voice-over"; try { name = decodeURIComponent(req.headers["x-file-name"] || name); } catch {}
+      draft.voiceover = { file, name: name.slice(0, 120) };
+    }
+    // a new voice is an edit: back to "ready", re-render
+    const p = db.update(id, { status: post.status === "approved" ? "ready" : post.status, error: null });
+    return json(res, 200, await renderAndSave(p, draft));
   }
 
   if (action === "approve" && req.method === "POST") {

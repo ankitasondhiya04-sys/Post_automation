@@ -43,6 +43,10 @@ The renderer (`src/reel.js` + `src/templates/reel.html`) turns that into a 1080�
 | **Piper** | clear, a bit synthetic | free, offline | `npm run setup:voice` (female "lessac" voice + female Hindi "priyamvada" voice). Other voices: `VOICE=en_GB-alba-medium npm run setup:voice` |
 | none | captions + sound only | free | – |
 
+### Your own voice (or your ElevenLabs voice clone)
+
+On any Reel post, open **Your voice-over**: copy the **Script to record**, read it yourself or paste it into ElevenLabs (Eleven v3, your cloned voice; the `[tags]` become delivery), and upload the audio (mp3, wav, m4a…). The app transcribes it with word timings (`scripts/transcribe.py`, faster-whisper, runs locally), cuts the scenes where each part of the script starts, and times the captions to your actual words. Small differences from the script are fine. Setup once: `pip install faster-whisper` in the voice venv (`data/voices/venv/bin/pip install faster-whisper`). Uploaded files stay in `data/voiceovers/` and are never served publicly.
+
 ### Hindi and English
 
 Pick **English**, **Hindi (हिंदी)** or **Both** per post (or a `language` column of `en`, `hi` or `both` in the calendar). Hindi means:

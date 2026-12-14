@@ -8,7 +8,7 @@ VOICE="${VOICE:-en_US-lessac-high}"
 mkdir -p "$DIR"
 if [ ! -x "$DIR/venv/bin/piper" ]; then
   python3 -m venv "$DIR/venv"
-  "$DIR/venv/bin/pip" install --quiet --upgrade pip piper-tts
+  "$DIR/venv/bin/pip" install --quiet --upgrade pip piper-tts faster-whisper
 fi
 # English voice + the female Hindi voice for Hindi Reels (set VOICE_HI= to skip it)
 VOICE_HI="${VOICE_HI-hi_IN-priyamvada-medium}"
