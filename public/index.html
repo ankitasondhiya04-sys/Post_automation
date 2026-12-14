@@ -71,6 +71,9 @@
         </div>
         <label>Instagram format</label>
         <select name="format" id="format"><option value="reel">Reel: voice-over + cinematic animation</option><option value="both">Reel + carousel</option><option value="carousel">Carousel (slides)</option></select>
+        <label>Language (voice, on-screen text, Instagram caption)</label>
+        <select name="language"><option value="en">English</option><option value="hi">Hindi (हिंदी)</option><option value="both">Both: one English + one Hindi post</option></select>
+        <div class="hint">LinkedIn text stays in English. With "Both", each language is its own post: approve each and give them different times.</div>
         <label>Monetize with (Instagram CTA)</label>
         <select name="offer_id" id="offer"></select>
         <div class="hint" id="offerHint"></div>
@@ -139,7 +142,7 @@ async function load(poll) {
   $("#list").innerHTML = posts.map((p) => `
     <div class="item ${selected === p.id ? "sel" : ""}" data-id="${p.id}">
       <div class="t">${esc(p.topic)}</div>
-      <div class="m"><span class="st ${p.status}">${p.status}</span>${fmt(p.scheduled_at)} · ${p.platforms.join(" + ")} · ${p.format}${p.render?.reel?.status === "rendering" ? " (rendering…)" : ""}</div>
+      <div class="m"><span class="st ${p.status}">${p.status}</span>${fmt(p.scheduled_at)} · ${p.platforms.join(" + ")} · ${p.format} · ${(p.language || "en") === "hi" ? "हिंदी" : "EN"}${p.render?.reel?.status === "rendering" ? " (rendering…)" : ""}</div>
     </div>`).join("");
   document.querySelectorAll(".item").forEach((el) => (el.onclick = () => show(el.dataset.id)));
   if (selected && (!poll || changed)) show(selected);
@@ -180,6 +183,7 @@ function show(id) {
 
     ${locked ? "" : `
     <div class="row"><div><label>Publish at</label><input type="datetime-local" id="when" value="${toLocalInput(p.scheduled_at)}"></div>
+      <div><label>Language</label><select id="lg">${[["en", "English"], ["hi", "Hindi"]].map(([v, n]) => `<option value="${v}" ${v === (p.language || "en") ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div><label>Format</label><select id="fm">${cfg.formats.map((f) => `<option ${f === p.format ? "selected" : ""}>${f}</option>`).join("")}</select></div>
       <div><label>Look</label><select id="th">${cfg.themes.map((t) => `<option ${t === p.theme ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
     <label>Not happy? Tell the AI what to change</label>
@@ -209,7 +213,7 @@ async function act(p, a, btn) {
       const draft = { ...p.draft, ig_caption: $("#igc").value, ig_hashtags: $("#igh").value.split(/\s+/).filter(Boolean).slice(0, 5), linkedin_text: $("#lit").value, linkedin_doc_title: $("#lid").value, slides: JSON.parse($("#sj").value), reel: JSON.parse($("#rj").value || "{}") };
       await api(`/api/posts/${p.id}`, { method: "PUT", body: { draft, format: $("#fm").value, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
     } else if (a === "regenerate") {
-      await api(`/api/posts/${p.id}`, { method: "PUT", body: { format: $("#fm").value, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
+      await api(`/api/posts/${p.id}`, { method: "PUT", body: { format: $("#fm").value, language: $("#lg").value, theme: $("#th").value, scheduled_at: new Date($("#when").value).toISOString() } });
       await api(`/api/posts/${p.id}/regenerate`, { method: "POST", body: { feedback: $("#fb").value } });
     } else if (a === "approve") {
       await api(`/api/posts/${p.id}`, { method: "PUT", body: { scheduled_at: new Date($("#when").value).toISOString() } });
@@ -237,7 +241,7 @@ $("#f").onsubmit = async (e) => {
   try {
     const p = await api("/api/posts", { method: "POST", body: {
       topic: f.get("topic"), key_points: f.get("key_points"), extra_notes: f.get("extra_notes"),
-      pillar: f.get("pillar"), theme: f.get("theme"), offer_id: f.get("offer_id"), format: f.get("format"),
+      pillar: f.get("pillar"), theme: f.get("theme"), offer_id: f.get("offer_id"), format: f.get("format"), language: f.get("language"),
       platforms: ["instagram", "linkedin"].filter((k) => f.get(k)), scheduled_at: new Date(f.get("when")).toISOString(),
     } });
     selected = p.id; e.target.topic.value = ""; e.target.key_points.value = ""; e.target.extra_notes.value = "";

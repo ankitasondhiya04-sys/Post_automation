@@ -11,6 +11,8 @@ const { renderDeck, THEMES } = require("./render");
 const { renderReel } = require("./reel");
 const FORMATS = ["reel", "carousel", "both"]; // Instagram: Reel (voice + animation), carousel, or both
 const hasReel = (p) => p.format === "reel" || p.format === "both";
+const LANGUAGES = ["en", "hi"]; // Reel voice + on-screen text + Instagram caption. "both" on create = one post per language
+const langsOf = (v) => (v === "both" ? LANGUAGES : [LANGUAGES.includes(v) ? v : "en"]);
 const scheduler = require("./scheduler");
 const calendar = require("./calendar");
 const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
@@ -59,7 +61,7 @@ function reelLater(postId, renderId, draft, dir) {
   reelQueue = reelQueue.then(async () => {
     const p = db.get(postId);
     if (!p || p.render?.id !== renderId) return; // edited again since: a newer render is queued
-    const reel = await renderReel({ id: renderId, title: draft.title, pillar: p.pillar, theme: p.theme, slides: draft.slides, reel: draft.reel }, dir, await browser())
+    const reel = await renderReel({ id: renderId, title: draft.title, pillar: p.pillar, theme: p.theme, slides: draft.slides, reel: draft.reel, language: p.language || "en" }, dir, await browser())
       .then((r) => ({ status: "ready", seconds: r.seconds, voice: r.voice, style: r.style, video_url: `${PUBLIC_URL}/out/${renderId}/${r.file}`, cover_url: `${PUBLIC_URL}/out/${renderId}/${r.cover}`, preview_url: `/out/${renderId}/${r.file}` }))
       .catch((e) => ({ status: "failed", error: e.message }));
     const now = db.get(postId);
@@ -100,7 +102,7 @@ async function api(req, res, url) {
   if (url.pathname === "/api/config")
     return json(res, 200, {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
-      pillars: PILLARS, themes: Object.keys(THEMES), formats: FORMATS, voice: require("./voice").provider(),
+      pillars: PILLARS, themes: Object.keys(THEMES), formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
       instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
@@ -111,11 +113,12 @@ async function api(req, res, url) {
     const { posts, errors } = calendar.toPosts(b.csv || "", { offers: OFFERS, pillars: PILLARS, themes: Object.keys(THEMES), timezone: TIMEZONE });
     if (errors.length) return json(res, 400, { error: "Fix these rows, nothing was imported:\n" + errors.join("\n"), errors });
     const created = [], skipped = [];
-    for (const p of posts) {
-      if (db.find(p.topic, p.scheduled_at)) { skipped.push(p.topic); continue; }
-      if (b.check) { created.push(p.topic); continue; }
+    for (const row of posts) for (const language of langsOf(row.language)) {
+      const p = { ...row, language }, name = `${p.topic} (${language})`;
+      if (db.find(p.topic, p.scheduled_at, language)) { skipped.push(name); continue; }
+      if (b.check) { created.push(name); continue; }
       const post = db.insert({ id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), ...p });
-      created.push(post.topic);
+      created.push(name);
       sampleLater(post);
     }
     return json(res, 200, { created, skipped, timezone: TIMEZONE, check: !!b.check });
@@ -127,12 +130,15 @@ async function api(req, res, url) {
     const b = await body(req);
     if (!b.topic || !b.key_points) return json(res, 400, { error: "Topic and key points are required" });
     if (!b.scheduled_at || isNaN(Date.parse(b.scheduled_at))) return json(res, 400, { error: "Pick a date and time" });
-    const post = db.insert({
+    const made = langsOf(b.language).map((language) => db.insert({
       id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
-      topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: FORMATS.includes(b.format) ? b.format : "reel",
+      topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: FORMATS.includes(b.format) ? b.format : "reel", language,
       key_points: b.key_points, extra_notes: b.extra_notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
       offer_id: b.offer_id || "none", theme: b.theme || "night", scheduled_at: new Date(b.scheduled_at).toISOString(),
-    });
+    }));
+    // the first one is drafted now (so you see it), any second language is drafted in the background
+    made.slice(1).forEach((p) => sampleLater(p));
+    const post = made[0];
     try { return json(res, 200, await makeSample(post)); }
     catch (e) { return json(res, 200, db.update(post.id, { status: "draft", error: e.message })); }
   }
@@ -149,8 +155,13 @@ async function api(req, res, url) {
     const fields = {};
     for (const k of ["topic", "pillar", "key_points", "extra_notes", "platforms", "offer_id", "theme"]) if (k in b) fields[k] = b[k];
     if (FORMATS.includes(b.format)) fields.format = b.format;
+    if (LANGUAGES.includes(b.language) && b.language !== (post.language || "en")) fields.language = b.language;
     if (b.scheduled_at) fields.scheduled_at = new Date(b.scheduled_at).toISOString();
     let p = db.update(id, { ...fields, status: post.status === "approved" ? "ready" : post.status }); // any edit needs re-approval
+    if (fields.language) { // the draft is written in the old language: write it again
+      try { p = await makeSample(p); } catch (e) { p = db.update(id, { error: e.message }); }
+      return json(res, 200, p);
+    }
     if (b.draft) p = await renderAndSave(p, b.draft);
     else if (p.draft && (("theme" in b && b.theme !== post.theme) || (fields.format && fields.format !== post.format))) p = await renderAndSave(p, p.draft);
     return json(res, 200, p);

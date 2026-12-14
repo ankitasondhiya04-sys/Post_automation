@@ -118,8 +118,8 @@ function build(i) {
   if (s.kind === "hook") h = (s.kicker ? `<div class="kick w" data-d="0">${esc(s.kicker)}</div>` : "") + words(s.headline, "h1", 0.1, 0.09);
   else if (s.kind === "cta") {
     h = words(s.headline || "Want the *full* version?", "h2", 0.05, 0.07);
-    if (s.keyword) h += `<div class="w" data-d=".55"><div class="cta-pill" id="pill">Comment ${esc(s.keyword)}</div></div>`;
-    h += `<div class="cta-sub w" data-d=".85">${s.keyword ? "and I'll DM you " : ""}${esc(s.offer || "").replace(/\*(.+?)\*/g, "<em>$1</em>")}</div>`;
+    if (s.keyword) h += `<div class="w" data-d=".55"><div class="cta-pill" id="pill">${esc(s.pill || "Comment " + s.keyword)}</div></div>`;
+    h += `<div class="cta-sub w" data-d=".85">${s.keyword ? esc(s.lead ?? "and I'll DM you ") : ""}${esc(s.offer || "").replace(/\*(.+?)\*/g, "<em>$1</em>")}</div>`;
     h += `<div class="chips">${[["Save", "for later"], ["Send", "to a friend"], ["Follow", REEL.handle]].map(([a, b], k) => `<div class="chip w" data-d="${1.2 + k * 0.15}"><b>${a}</b>${esc(b)}</div>`).join("")}</div>`;
   } else {
     h = words(s.headline, "h2", 0.05, 0.07);

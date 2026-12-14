@@ -41,18 +41,29 @@ function reelScript(deck) {
   }
   const plain = (x = "") => String(x).replace(/\*/g, "");
   const ctaOffer = plain(cta.offer || "");
+  const hi = deck.language === "hi";
+  // the app's own CTA words, in the Reel's language (the keyword itself stays in English)
+  const ctaHead = hi ? ({ "Want the *full* version?": "पूरा *version* चाहिए?", "Found this *useful*?": "काम का *लगा*?" }[cta.title] || cta.title) : cta.title;
+  const fallbackCta = hi
+    ? (cta.keyword ? `[softly] नीचे ${cta.keyword} कमेंट करो, मैं आपको भेज दूँगी। और ऐसी ही बातों के लिए फ़ॉलो कर लो।` : "[softly] इसे सेव कर लो, और फ़ॉलो कर लो।")
+    : (cta.keyword ? `Comment ${cta.keyword}, and I'll send you ${ctaOffer}. Follow for more.` : "Save this, and follow for more.");
   return {
     style: deck.reel_style || reel.style || process.env.REEL_STYLE || "cinematic",
     // what the voice says, per scene: hook, each scene, CTA (Claude writes these; fallbacks read the on-screen text)
     narration: [
       reel.hook_narration || plain(reel.hook),
       ...reel.scenes.slice(0, 8).map((sc) => sc.narration || [plain(sc.headline), ...(sc.lines || []).map(plain)].join(". ")),
-      reel.cta_narration || (cta.keyword ? `Comment ${cta.keyword}, and I'll send you ${ctaOffer}. Follow for more.` : "Save this, and follow for more."),
+      reel.cta_narration || fallbackCta,
     ],
     hook: reel.hook,
     kicker: cover.kicker || "",
     scenes: reel.scenes.slice(0, 8),
-    cta: { headline: cta.title || "Found this *useful*?", keyword: cta.keyword || "", offer: cta.offer || cta.note || "" },
+    cta: {
+      headline: ctaHead || (hi ? "काम का *लगा*?" : "Found this *useful*?"), keyword: cta.keyword || "", offer: cta.offer || cta.note || "",
+      pill: cta.keyword ? (hi ? `${cta.keyword} कमेंट करो` : `Comment ${cta.keyword}`) : "",
+      lead: cta.keyword ? (hi ? "मैं आपको DM करूँगी: " : "and I'll DM you ") : "",
+    },
+    lang: hi ? "hi" : "en",
     handle: deck.handle || "@datawithanki",
   };
 }
@@ -62,7 +73,27 @@ function buildHtml(deck, timing = []) {
   const data = { ...reelScript(deck), timing };
   const vars = { ...theme, handle: esc(deck.handle || "@datawithanki"), pillar: esc(deck.pillar || "Data & AI"), data: JSON.stringify(data).replace(/</g, "\\u003c") };
   const file = data.style === "film" ? TEMPLATES.film : TEMPLATES.flat;
-  return fs.readFileSync(file, "utf8").replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
+  let html = fs.readFileSync(file, "utf8").replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
+  if (data.lang === "hi") html = withDevanagari(html);
+  return html;
+}
+
+// Hindi: Inter has no Devanagari letters, so add Noto Sans Devanagari (bundled, inlined so it works offline)
+// after Inter in every font stack. Latin letters keep Inter; Hindi letters use Noto.
+const DEVA_DIR = path.join(path.dirname(require.resolve("@fontsource/noto-sans-devanagari/package.json")), "files");
+let devaCss;
+function withDevanagari(html) {
+  devaCss ??= [400, 600, 700, 800, 900].map((w) => {
+    const b64 = fs.readFileSync(path.join(DEVA_DIR, `noto-sans-devanagari-devanagari-${w}-normal.woff2`)).toString("base64");
+    return `@font-face{font-family:"Noto Sans Devanagari";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${b64}) format("woff2")}`;
+  }).join("\n");
+  return html
+    .replace(/<html([^>]*)>/, '<html$1 lang="hi">')
+    // letter-spacing breaks Devanagari letter joining in Chrome; vowel signs need a taller line
+    .replace(/<\/style>/, `\nhtml[lang=hi] *{letter-spacing:0!important}html[lang=hi] h1,html[lang=hi] h2{line-height:1.3}html[lang=hi] .cap{line-height:1.35}\n</style>`)
+    .replace(/<style>/, `<style>\n${devaCss}\n`)
+    .replace(/"Inter( Display)?"/g, '"Inter$1","Noto Sans Devanagari"')
+    .replace(/(\d+px )Inter\b/g, "$1Inter, Noto Sans Devanagari"); // fonts of text drawn into canvases
 }
 
 // Mono 16-bit PCM mixing in plain JS, written as a WAV.
@@ -116,7 +147,7 @@ async function renderReel(deck, outDir, browser) {
   try {
     // 1. voice first: its length sets how long each scene stays on screen
     const script = reelScript(deck);
-    const spoken = await voice.speakAll(script.narration);
+    const spoken = await voice.speakAll(script.narration, { lang: deck.language === "hi" ? "hi" : "en" });
     const LEAD = 0.25, TAIL = 0.45;
     const timing = spoken.clips.map((c, i) => {
       if (!c.seconds) return { narration: voice.spokenText(script.narration[i]) };

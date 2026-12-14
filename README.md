@@ -40,8 +40,19 @@ The renderer (`src/reel.js` + `src/templates/reel.html`) turns that into a 1080�
 | Voice | Quality | Cost | Setup |
 |---|---|---|---|
 | **ElevenLabs** | most realistic, expressive storyteller | paid plan | `ELEVENLABS_API_KEY` + `ELEVENLABS_VOICE_ID`. Default voice is "Rachel" (female). Best: pick an **Indian-English female voice** in the Voice Library, or **clone your own voice**, so every Reel sounds like you. |
-| **Piper** | clear, a bit synthetic | free, offline | `npm run setup:voice` (female "lessac" voice). Other voices: `VOICE=en_GB-alba-medium npm run setup:voice` |
+| **Piper** | clear, a bit synthetic | free, offline | `npm run setup:voice` (female "lessac" voice + female Hindi "priyamvada" voice). Other voices: `VOICE=en_GB-alba-medium npm run setup:voice` |
 | none | captions + sound only | free | – |
+
+### Hindi and English
+
+Pick **English**, **Hindi (हिंदी)** or **Both** per post (or a `language` column of `en`, `hi` or `both` in the calendar). Hindi means:
+
+- Claude writes the Reel the way Indian tech creators talk: everyday Hindi with the English tech words people actually say (data, AI, pipeline);
+- a **female Hindi voice** reads it: Piper "priyamvada", downloaded by `npm run setup:voice`, or your ElevenLabs voice (`eleven_v3` speaks Hindi; set `ELEVENLABS_VOICE_ID_HI` for a different Hindi voice);
+- Devanagari headlines and captions (Noto Sans Devanagari, bundled) and a Hindi CTA ("ROADMAP कमेंट करो"; the keyword stays in English);
+- the Instagram caption is in Hindi. LinkedIn stays in English.
+
+**Both** creates two separate posts, so you can approve and schedule each one on its own. Try it: `node src/reel.js samples/ai-agent-bad-data.hi.json data/out` (or `.en.json`).
 
 Optional: put royalty-free music you have the rights to at `config/reel-music.mp3`. It plays quietly under the voice. (The Instagram API can't attach songs from Instagram's music library.)
 
@@ -49,7 +60,7 @@ Try it: `npm run render:reel` renders `samples/bad-data-what-if.json` to `data/o
 
 ## Content calendar import
 
-Plan a week or a month in a spreadsheet and export it as CSV with the columns `date, time, topic, key_points` (plus optional `format, pillar, offer, platforms, theme, notes`). See `samples/content-calendar.csv`. Import it in the Studio (*Import a content calendar*) or with:
+Plan a week or a month in a spreadsheet and export it as CSV with the columns `date, time, topic, key_points` (plus optional `format, language, pillar, offer, platforms, theme, notes`). See `samples/content-calendar.csv`. Import it in the Studio (*Import a content calendar*) or with:
 
 ```bash
 npm run import:calendar -- my-calendar.csv --check   # only checks the file

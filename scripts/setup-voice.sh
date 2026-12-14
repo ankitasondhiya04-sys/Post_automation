@@ -10,10 +10,14 @@ if [ ! -x "$DIR/venv/bin/piper" ]; then
   python3 -m venv "$DIR/venv"
   "$DIR/venv/bin/pip" install --quiet --upgrade pip piper-tts
 fi
-LANG_CODE="${VOICE%%-*}"; NAME="$(echo "$VOICE" | cut -d- -f2)"; QUALITY="$(echo "$VOICE" | cut -d- -f3)"
-BASE="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/${LANG_CODE%%_*}/$LANG_CODE/$NAME/$QUALITY/$VOICE"
-for ext in onnx onnx.json; do
-  [ -s "$DIR/$VOICE.$ext" ] || curl -fL --progress-bar -o "$DIR/$VOICE.$ext" "$BASE.$ext"
+# English voice + the female Hindi voice for Hindi Reels (set VOICE_HI= to skip it)
+VOICE_HI="${VOICE_HI-hi_IN-priyamvada-medium}"
+for V in "$VOICE" $VOICE_HI; do
+  LANG_CODE="${V%%-*}"; NAME="$(echo "$V" | cut -d- -f2)"; QUALITY="$(echo "$V" | cut -d- -f3)"
+  BASE="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/${LANG_CODE%%_*}/$LANG_CODE/$NAME/$QUALITY/$V"
+  for ext in onnx onnx.json; do
+    [ -s "$DIR/$V.$ext" ] || curl -fL --progress-bar -o "$DIR/$V.$ext" "$BASE.$ext"
+  done
+  echo "Voice ready: $DIR/$V.onnx"
 done
-echo "Voice ready: $DIR/$VOICE.onnx"
 [ "$VOICE" = "en_US-lessac-high" ] || echo "Add to .env: PIPER_VOICE=$DIR/$VOICE.onnx"

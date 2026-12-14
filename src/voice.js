@@ -21,6 +21,9 @@ const VOICES = process.env.VOICES_DIR || path.join(process.env.DATA_DIR || path.
 const PIPER = process.env.PIPER_BIN || [path.join(VOICES, "venv", "bin", "piper"), "piper"].find((p) => p === "piper" || fs.existsSync(p));
 const PIPER_PY = process.env.PIPER_PYTHON || (PIPER === "piper" ? "python3" : path.join(path.dirname(PIPER), "python"));
 const PIPER_MODEL = process.env.PIPER_VOICE || path.join(VOICES, "en_US-lessac-high.onnx");
+// Hindi Reels: a female Hindi voice ("priyamvada"); npm run setup:voice downloads it
+const PIPER_MODEL_HI = process.env.PIPER_VOICE_HI || path.join(VOICES, "hi_IN-priyamvada-medium.onnx");
+const piperModel = (lang) => (lang === "hi" ? PIPER_MODEL_HI : PIPER_MODEL);
 const SPEED = Number(process.env.PIPER_SPEED || 0.93); // <1 = faster
 
 const CUES = ["curious", "serious", "excited", "softly", "whispers", "pause"];
@@ -70,9 +73,10 @@ function phrases(text) {
       continue;
     }
     // split into sentences, keep "..." as a dramatic pause
-    for (const m of part.matchAll(/[^.!?…]+(?:\.\.\.|…|[.!?]+)?/g)) {
+    // "।" (Hindi full stop) ends a sentence too
+    for (const m of part.matchAll(/[^.!?…।]+(?:\.\.\.|…|[.!?।]+)?/g)) {
       const s = m[0].trim();
-      if (!/[a-z0-9]/i.test(s)) continue;
+      if (!/[\p{L}\p{N}]/u.test(s)) continue;
       const trailing = /(\.\.\.|…)$/.test(s);
       out.push({ text: s.replace(/(\.\.\.|…)$/, ","), mood, question: /\?$/.test(s), pauseAfter: trailing ? 0.42 : /[!?]$/.test(s) ? 0.3 : 0.22 });
     }
@@ -91,14 +95,16 @@ const MOODS = {
   whispers: { ls: 1.12, ns: 0.45, nw: 0.65, st: -0.6 },
 };
 
-async function piperSpeak(texts, dir) {
+async function piperSpeak(texts, dir, lang) {
+  const model = piperModel(lang);
+  if (!fs.existsSync(model)) throw new Error(`No ${lang === "hi" ? "Hindi" : "English"} Piper voice at ${model}. Run: npm run setup:voice`);
   // every phrase of every narration in one Python run (the voice model loads once)
   const all = texts.map((t) => phrases(t));
   const segs = all.flat().map((p) => {
     const m = MOODS[p.mood] || MOODS.null;
     return { text: p.text, length_scale: +(m.ls * SPEED * (p.question ? 1.03 : 1)).toFixed(3), noise_scale: m.ns, noise_w_scale: m.nw };
   });
-  if (segs.length) await run(PIPER_PY, [path.join(ROOT, "scripts", "piper_say.py"), PIPER_MODEL, dir], JSON.stringify(segs));
+  if (segs.length) await run(PIPER_PY, [path.join(ROOT, "scripts", "piper_say.py"), model, dir], JSON.stringify(segs));
   let k = 0;
   const clips = [];
   for (const list of all) {
@@ -117,8 +123,9 @@ async function piperSpeak(texts, dir) {
   return clips;
 }
 
-async function elevenlabs(text, tmp) {
-  const voice = process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM"; // "Rachel", a premade female narrator. Better: an Indian-English female voice from the Voice Library, or a clone of your own voice
+async function elevenlabs(text, tmp, lang) {
+  // eleven_v3 speaks Hindi with the same voice; ELEVENLABS_VOICE_ID_HI lets you pick a native Hindi voice instead
+  const voice = (lang === "hi" && process.env.ELEVENLABS_VOICE_ID_HI) || process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM"; // "Rachel", a premade female narrator. Better: an Indian-English female voice from the Voice Library, or a clone of your own voice
   const model = process.env.ELEVENLABS_MODEL || "eleven_v3";
   // v3 performs audio tags like [curious] / [whispers]; older models get SSML pauses and no tags
   const input = model.includes("v3")
@@ -138,15 +145,15 @@ async function elevenlabs(text, tmp) {
 }
 
 // Returns { provider, clips: [{ pcm|null, seconds, phrases: [{text, start, end}] }] } for each narration, in order.
-async function speakAll(texts) {
+async function speakAll(texts, { lang = "en" } = {}) {
   const p = provider();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "voice-"));
   try {
     texts = texts.map((t) => (t || "").trim());
     if (p === "none") return { provider: p, clips: texts.map(() => ({ pcm: null, seconds: 0, phrases: [] })) };
-    if (p === "piper") return { provider: p, clips: await piperSpeak(texts, dir) };
+    if (p === "piper") return { provider: p, clips: await piperSpeak(texts, dir, lang) };
     const clips = [];
-    for (let i = 0; i < texts.length; i++) clips.push(texts[i] ? await elevenlabs(texts[i], path.join(dir, String(i))) : { pcm: null, seconds: 0, phrases: [] });
+    for (let i = 0; i < texts.length; i++) clips.push(texts[i] ? await elevenlabs(texts[i], path.join(dir, String(i)), lang) : { pcm: null, seconds: 0, phrases: [] });
     return { provider: p, clips };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

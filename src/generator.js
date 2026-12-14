@@ -67,6 +67,16 @@ const SCHEMA = `Return a JSON object with:
   - Do NOT add the CTA scene; the app adds it.
 - ig_caption (no hashtags), ig_hashtags, linkedin_text, linkedin_doc_title (like "SQL Window Functions: 8-slide cheat sheet").`;
 
+// Hindi Reels: spoken Hindi the way Indian data/tech creators actually talk (Hinglish), written for a Hindi voice.
+const HINDI = `LANGUAGE: HINDI. The Reel and the Instagram caption are in Hindi for an Indian audience. LinkedIn stays in English.
+- Talk like a friendly Indian tech creator: everyday spoken Hindi (bolchaal ki Hindi), NOT formal or textbook Hindi. Mix in the English tech words people actually say (data, AI, model, pipeline, dashboard, report, customer, prompt, agent, database). Never use heavy Sanskrit words like "आंकड़े" for data or "कृत्रिम बुद्धिमत्ता" for AI.
+- hook_narration, every scene narration and cta_narration: written ONLY in Devanagari, because a Hindi voice reads them. Write the English tech words in Devanagari too, the way they are pronounced: डेटा, एआई, मॉडल, पाइपलाइन, डैशबोर्ड, रिपोर्ट, कस्टमर, एजेंट, प्रॉम्प्ट. No Latin letters and no digits in narration (write numbers as Hindi words). Keep the [cue] tags in English exactly as they are ([curious], [serious], [pause], ...). End sentences with "।", "?" or "!". Use "..." for a dramatic pause.
+- Hooks in Hindi: "सोचो, अगर..." / "क्या हो अगर..." / "अगर मैं कहूँ कि..." style. Same retention rules as English (stakes, a re-hook like "लेकिन असली twist यहाँ है..." written in Devanagari, payoff at the end).
+- On-screen text (reel.hook, scene headline, lines, labels): short Hindi in Devanagari; a key English tech word may stay in English letters (e.g. "गलत *Data*, गलत फ़ैसला"). Labels for pipeline/lineage/checks visuals can be English words (App, Pipeline, Dashboard).
+- ig_caption: Hindi in Devanagari with English tech words, warm and short. ig_hashtags: mix of English and Hindi-audience tags (e.g. #datawithanki #dataengineering #aiinhindi #techhindi).
+- If there is an offer, keep the comment keyword in English capitals (e.g. "ROADMAP कमेंट करो") so everyone comments the same word.
+- slides (carousel) may stay in English.`;
+
 function buildPrompt(post, offer) {
   return `${STYLE}
 
@@ -83,7 +93,7 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 - Instagram caption CTA: "Comment ${offer.ig_keyword} and I'll DM you ${offer.slide_offer.replace(/\*/g, "")}."
 - LinkedIn CTA (use as written, near the end): "${offer.linkedin_cta}"` : "None. End Instagram with save/send, LinkedIn with a question."}
 
-${SCHEMA}`;
+${SCHEMA}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
 }
 
 // reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models

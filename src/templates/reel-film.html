@@ -52,6 +52,8 @@
 <script>window.REEL = {{data}};</script>
 <script type="module">
 import * as THREE from "/three.module.js";
+// Hindi labels are drawn into canvases, so the Devanagari font must be loaded first (no-op in English)
+await document.fonts.load('700 54px "Noto Sans Devanagari"', "अ").catch(() => {});
 const REEL = window.REEL;
 const C = getComputedStyle(document.documentElement);
 const col = (n) => C.getPropertyValue("--" + n).trim();
@@ -148,20 +150,23 @@ const mat = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, metalness: 
   sets.wall = { g, tiles, labels: [] }; scene.add(g);
 }
 // CARDS: two customer records
-function cardTexture(name, phone, address, bad) {
+// rows come from the scene labels: "Priya, new number" / "Priya, old number, no address"
+function cardTexture(name, rows, bad) {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 600; const g = c.getContext("2d");
   g.fillStyle = "#0d1726"; g.fillRect(0, 0, 1024, 600); g.strokeStyle = bad ? BADC : ACC; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 590);
   g.fillStyle = bad ? BADC : ACC; g.beginPath(); g.arc(130, 140, 70, 0, 7); g.fill();
   g.fillStyle = "#fff"; g.font = "800 64px Inter"; g.fillText(name, 240, 160);
-  g.font = "600 48px Inter"; g.fillStyle = "#9fb3cc"; g.fillText("Phone", 60, 320); g.fillText("Address", 60, 450);
-  g.fillStyle = bad ? BADC : "#fff"; g.fillText(phone, 330, 320); g.fillStyle = address ? "#fff" : BADC; g.fillText(address || "— missing —", 330, 450);
+  g.font = "600 52px Inter";
+  rows.slice(0, 3).forEach((r, i) => { g.fillStyle = i === 0 ? (bad ? BADC : "#fff") : bad ? BADC : "#9fb3cc"; g.fillText((bad && i > 0 ? "— " : "") + r + (bad && i > 0 ? " —" : ""), 80, 320 + i * 110); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function makeCards(L) {
   const g = new THREE.Group();
-  const nm = (L[0] || "Priya").split(/[ ,]/)[0];
-  const a = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 0.08), [mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), new THREE.MeshBasicMaterial({ map: cardTexture(nm, "new number", "Bengaluru") }), mat("#0d1726")]);
-  const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 0.08), [mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), new THREE.MeshBasicMaterial({ map: cardTexture(nm, "old number", "", true) }), mat("#0d1726")]);
+  const parts = (x, d) => (x ? String(x).split(",").map((v) => v.trim()).filter(Boolean) : d);
+  const A = parts(L[0], ["Priya", "new number"]), B = parts(L[1], [A[0], "old number", "no address"]);
+  const nm = A[0], side = (rows, bad) => [mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), mat("#0d1726"), new THREE.MeshBasicMaterial({ map: cardTexture(nm, rows, bad) }), mat("#0d1726")];
+  const a = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 0.08), side(A.slice(1), false));
+  const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 0.08), side(B.slice(1), true));
   g.add(a, b); const ga = glow(ACC, 6), gb = glow(BADC, 6); g.add(ga, gb);
   return { g, a, b, ga, gb };
 }
@@ -308,8 +313,8 @@ function build(i) {
   if (s.kind === "hook") h = (s.kicker ? `<div class="kick w" data-d="0.2">${esc(s.kicker)}</div>` : "") + words(s.headline, "h1", 0.3, 0.1);
   else if (s.kind === "cta") {
     h = words(s.headline || "Want the *full* version?", "h2", 0.05, 0.07);
-    if (s.keyword) h += `<div class="w" data-d=".55"><div class="cta-pill" id="pill">Comment ${esc(s.keyword)}</div></div>`;
-    h += `<div class="cta-sub w" data-d=".85">${s.keyword ? "and I'll DM you " : ""}${esc(s.offer || "").replace(/\*(.+?)\*/g, "<em>$1</em>")}</div>`;
+    if (s.keyword) h += `<div class="w" data-d=".55"><div class="cta-pill" id="pill">${esc(s.pill || "Comment " + s.keyword)}</div></div>`;
+    h += `<div class="cta-sub w" data-d=".85">${s.keyword ? esc(s.lead ?? "and I'll DM you ") : ""}${esc(s.offer || "").replace(/\*(.+?)\*/g, "<em>$1</em>")}</div>`;
   } else {
     h = words(s.headline, "h2", 0.15, 0.07);
     const items = s.visual === "checks" ? (s.labels || []) : (s.lines || []);

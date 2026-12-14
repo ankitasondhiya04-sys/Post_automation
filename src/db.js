@@ -28,6 +28,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS posts (
 )`);
 // Added later: Instagram stats pulled ~48h after publishing.
 try { db.exec("ALTER TABLE posts ADD COLUMN insights_json TEXT"); } catch {}
+// Added later: language of the Reel voice-over, on-screen text and Instagram caption (en | hi).
+try { db.exec("ALTER TABLE posts ADD COLUMN language TEXT DEFAULT 'en'"); } catch {}
 
 const parse = (row) =>
   row && {
@@ -44,9 +46,9 @@ module.exports = {
   get: (id) => parse(db.prepare("SELECT * FROM posts WHERE id = ?").get(id)),
   insert(p) {
     db.prepare(
-      `INSERT INTO posts (id, topic, pillar, format, key_points, extra_notes, platforms, offer_id, theme, scheduled_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`
-    ).run(p.id, p.topic, p.pillar, p.format, p.key_points, p.extra_notes || "", p.platforms.join(","), p.offer_id, p.theme, p.scheduled_at);
+      `INSERT INTO posts (id, topic, pillar, format, language, key_points, extra_notes, platforms, offer_id, theme, scheduled_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    ).run(p.id, p.topic, p.pillar, p.format, p.language || "en", p.key_points, p.extra_notes || "", p.platforms.join(","), p.offer_id, p.theme, p.scheduled_at);
     return this.get(p.id);
   },
   update(id, fields) {
@@ -60,7 +62,7 @@ module.exports = {
   },
   due: (nowIso) => db.prepare("SELECT * FROM posts WHERE status = 'approved' AND scheduled_at <= ?").all(nowIso).map(parse),
   // Same topic at the same time = same post (lets a calendar be imported twice safely).
-  find: (topic, scheduledAt) => parse(db.prepare("SELECT * FROM posts WHERE lower(topic) = lower(?) AND scheduled_at = ?").get(topic, scheduledAt)),
+  find: (topic, scheduledAt, language = "en") => parse(db.prepare("SELECT * FROM posts WHERE lower(topic) = lower(?) AND scheduled_at = ? AND COALESCE(language, 'en') = ?").get(topic, scheduledAt, language)),
   // Posts live on Instagram whose stats haven't been pulled yet.
   needInsights: () => db.prepare("SELECT * FROM posts WHERE insights_json IS NULL AND result_json LIKE '%\"instagram%'").all().map(parse),
   remove: (id) => db.prepare("DELETE FROM posts WHERE id = ?").run(id),

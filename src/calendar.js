@@ -12,6 +12,7 @@
 //   theme       night | ember | paper (default: night)
 //   notes       extra notes for the AI (optional)
 //   format      reel | carousel | both (default: reel)
+//   language    en | hi | both (default: en; both = one English and one Hindi post; also English / Hindi)
 
 // RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks.
 function parseCsv(text) {
@@ -97,7 +98,11 @@ function toPosts(text, { offers, pillars, themes, timezone, now = new Date() }) 
     const format = (r.format || "reel").toLowerCase();
     if (!["reel", "carousel", "both"].includes(format)) return bad(`unknown format "${r.format}" (use reel, carousel or both)`);
 
-    posts.push({ line, format, topic: r.topic, key_points: keyPoints, extra_notes: r.notes || "", pillar, theme, offer_id: offer.id, platforms: [...new Set(pl)], scheduled_at: when });
+    const LANG = { en: "en", english: "en", hi: "hi", hindi: "hi", "हिंदी": "hi", "हिन्दी": "hi", both: "both" };
+    const language = LANG[(r.language || "en").trim().toLowerCase()];
+    if (!language) return bad(`unknown language "${r.language}" (use en, hi or both)`);
+
+    posts.push({ line, format, language, topic: r.topic, key_points: keyPoints, extra_notes: r.notes || "", pillar, theme, offer_id: offer.id, platforms: [...new Set(pl)], scheduled_at: when });
   });
   return { posts, errors };
 }
