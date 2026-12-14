@@ -11,8 +11,12 @@ const EFFORT = process.env.ANTHROPIC_EFFORT || "high"; // low | medium | high | 
 // Tried in order when the main model keeps failing (rate limit, overload, outage).
 const FALLBACK_MODELS = (process.env.ANTHROPIC_FALLBACK_MODELS ?? "claude-sonnet-5-5").split(",").map((m) => m.trim()).filter(Boolean);
 const { withFallback } = require("./llm");
+const DEFAULT_REEL_STYLE = process.env.REEL_STYLE || "explainer";
 
 const VISUALS = ["pipeline", "network", "table", "chart", "terminal", "layers", "compare", "corrupt", "lineage", "checks", "none"];
+// "explainer" Reels: an interactive diagram per scene (templates/reel-explainer.html)
+const BEATS = ["overload", "split", "embed", "search", "flow", "acronym", "versus", "metric", "checklist", "big", "code"];
+const CHAPTERS = ["QUESTION", "PROBLEM", "WHY", "SOLUTION", "HOW", "EXAMPLE", "RECAP"];
 const str = { type: "string" };
 // Structured output: the API guarantees the reply matches this schema, so it always parses.
 const DRAFT_SCHEMA = {
@@ -33,12 +37,17 @@ const DRAFT_SCHEMA = {
       properties: {
         hook: str,
         hook_narration: str,
+        hook_label: str, series: str, steps: { type: "array", items: str }, // explainer style only
         cta_narration: str,
         scenes: {
           type: "array",
           items: {
             type: "object", additionalProperties: false, required: ["headline", "narration", "visual"],
-            properties: { headline: str, narration: str, lines: { type: "array", items: str }, code: str, visual: { type: "string", enum: VISUALS }, labels: { type: "array", items: str } },
+            properties: {
+              headline: str, narration: str, lines: { type: "array", items: str }, code: str, visual: { type: "string", enum: VISUALS }, labels: { type: "array", items: str },
+              // explainer style only
+              chapter: { type: "string", enum: CHAPTERS }, beat: { type: "string", enum: BEATS }, term: str, step: { type: "integer" }, target: str, figures: { type: "array", items: str },
+            },
           },
         },
       },
@@ -73,6 +82,32 @@ const SCHEMA = `Return a JSON object with:
   - Do NOT add the CTA scene; the app adds it.
 - ig_caption (no hashtags), ig_hashtags, linkedin_text, linkedin_doc_title (like "SQL Window Functions: 8-slide cheat sheet").`;
 
+// The "explainer" Reel: an interactive, step-by-step diagram explainer (like a system-design breakdown), for AI and data topics.
+const EXPLAINER = `REEL STYLE: EXPLAINER (interactive diagram). Instead of a cinematic film, the Reel is a clean diagram that builds up step by step while Ankita explains, with a chapter label on screen. It works for two kinds of posts; pick what fits the key points:
+  - concept explainer (what is X, how does X work), or
+  - problem solving (a real problem -> why it happens -> the fix, step by step).
+Rules for reel (these replace the cinematic rules above where they differ):
+- hook: the opening question shown in a chat bubble, max 16 words, a concrete situation, e.g. an interview question ("500-page PDF, answer in 2 seconds. How?") or a real-life question ("Why does my chatbot make things up?"). Only use numbers that are in the key points or the topic.
+- hook_label: the small label above it, 1-3 words, e.g. "Interview question", "Real problem", "Ever wondered?" (in Hindi Reels, Hinglish in Latin letters is fine, e.g. "Interviewer ne poocha").
+- series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA IN 60s", "SYSTEM DESIGN".
+- steps: optional, 2-4 one-word steps of the main mechanism (e.g. ["Retrieve", "Augment", "Generate"] or ["Embed", "Store", "Search"]). They form a row of cards that lights up as the Reel goes; scenes say which one is active with step (0-based). Leave empty if the topic has no clear steps.
+- scenes: 5-8 scenes, fast like a real explainer (each narration 10-28 words; about 3 words a second). Order: QUESTION/PROBLEM first (make the viewer feel the problem), then SOLUTION and HOW (the concept, then its steps), then RECAP. End the last scene with an open follow-up question that makes people comment (e.g. "But what if the answer is split across two chunks? How would you fix it? Tell me in the comments."), using chapter QUESTION and beat big.
+- per scene: chapter (QUESTION | PROBLEM | WHY | SOLUTION | HOW | EXAMPLE | RECAP), headline (max 6 words, *accent* allowed), and beat, the diagram to animate:
+    "overload": a container filling up past its limit (AI context window, a server, a table). target = the container name; figures = ["<total>", "<limit>"] ONLY if both numbers are in the key points; lines[0] = the short warning shown when full.
+    "split": a document cut into pieces (chunking, partitioning, sharding). labels = [file name, small subtitle].
+    "embed": items turned into numbers and stored (embeddings, feature vectors, indexing). labels = 2-4 short items; target = the store (e.g. "Vector DB").
+    "search": a query goes into a store and the closest results come out (retrieval, semantic search, recommendations). labels = [query, result 1, result 2, result 3]; target = the store.
+    "flow": numbered steps that light up one by one (a pipeline, a process, an architecture). labels = 2-5 steps; lines = an optional short note per step.
+    "acronym": big letters revealed with their words (RAG, ETL, ACID, LLM). labels = the words, e.g. ["Retrieval", "Augmented", "Generation"]; lines[0] = a 1-2 word label above.
+    "versus": two columns, wrong vs right (keyword vs semantic, before vs after). labels = [left title, right title]; lines = 2-4 rows as "left | right".
+    "metric": a big before -> after (e.g. "500 pages" -> "3 pages"). figures = [before, after] ONLY from the key points; labels = optional captions under them; lines[0] = optional result chip.
+    "checklist": items ticking one by one (best practices, a recap). labels = 3-5 short items.
+    "big": one huge statement or question (a twist, a re-hook, the final question). headline = 1-4 words; lines = 1-2 short chips.
+    "code": a few lines of SQL/Python typing out. code = max 6 lines.
+  Vary the beats; don't use the same beat twice in a row. Use step on SOLUTION/HOW scenes when steps exist.
+- term: on the scene where a concept is first explained, the concept's name, shown as "THIS IS CALLED <term>" (e.g. "Chunks", "Embeddings", "Semantic search"). Explain the idea first, then name it. Max 3 terms per Reel.
+- labels, lines and headline are short and readable on a phone; the narration carries the explanation. visual: use "none".`;
+
 // Hindi Reels: spoken Hindi the way Indian data/tech creators actually talk (Hinglish), written for a Hindi voice.
 const HINDI = `LANGUAGE: HINDI. The Reel and the Instagram caption are in Hindi for an Indian audience. LinkedIn stays in English.
 - Talk like a friendly Indian tech creator: everyday spoken Hindi (bolchaal ki Hindi), NOT formal or textbook Hindi. Mix in the English tech words people actually say (data, AI, model, pipeline, dashboard, report, customer, prompt, agent, database). Never use heavy Sanskrit words like "आंकड़े" for data or "कृत्रिम बुद्धिमत्ता" for AI.
@@ -99,7 +134,7 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 - Instagram caption CTA: "Comment ${offer.ig_keyword} and I'll DM you ${offer.slide_offer.replace(/\*/g, "")}."
 - LinkedIn CTA (use as written, near the end): "${offer.linkedin_cta}"` : "None. End Instagram with save/send, LinkedIn with a question."}
 
-${SCHEMA}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
+${SCHEMA}${(post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? `\n\n${EXPLAINER}` : ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
 }
 
 // reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models
@@ -174,4 +209,4 @@ async function generate(post, offer, feedback) {
   return draft;
 }
 
-module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL };
+module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE };

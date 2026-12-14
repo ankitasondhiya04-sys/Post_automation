@@ -11,11 +11,14 @@ const voice = require("./voice");
 const RATE = voice.RATE;
 
 // Styles: cinematic / minimal = 2D motion graphics (reel.html); film = 3D sets with a moving camera (reel-film.html, three.js)
-const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html") };
+// explainer = an interactive diagram that builds step by step, with chapter labels and karaoke captions (reel-explainer.html)
+const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html"), explainer: path.join(__dirname, "templates", "reel-explainer.html") };
+const STYLES = ["explainer", "cinematic", "minimal", "film"];
 const fpsFor = (style) => Number(process.env.REEL_FPS || (style === "film" ? 24 : 30)); // film = 24fps, like cinema
 const THREE_DIR = path.dirname(require.resolve("three"));
-// Optional background music: put a royalty-free track you have the rights to at config/reel-music.mp3.
-// Without it the Reel gets a silent track. (The API can't attach Instagram's in-app music library.)
+// Background music: put a royalty-free track you have the rights to at config/reel-music.mp3 (or set REEL_MUSIC).
+// Without it the Reel gets a soft built-in ambient bed (ambientBed); REEL_MUSIC=off for none.
+// (The API can't attach Instagram's in-app music library.)
 const MUSIC = process.env.REEL_MUSIC || path.join(__dirname, "..", "config", "reel-music.mp3");
 const FFMPEG = process.env.FFMPEG_PATH || (() => { try { return require("ffmpeg-static"); } catch { return "ffmpeg"; } })();
 
@@ -48,7 +51,9 @@ function reelScript(deck) {
     ? (cta.keyword ? `[softly] नीचे ${cta.keyword} कमेंट करो, मैं आपको भेज दूँगी। और ऐसी ही बातों के लिए फ़ॉलो कर लो।` : "[softly] इसे सेव कर लो, और फ़ॉलो कर लो।")
     : (cta.keyword ? `Comment ${cta.keyword}, and I'll send you ${ctaOffer}. Follow for more.` : "Save this, and follow for more.");
   return {
-    style: deck.reel_style || reel.style || process.env.REEL_STYLE || "cinematic",
+    style: [deck.reel_style, reel.style, process.env.REEL_STYLE].find((x) => STYLES.includes(x)) || (reel.scenes.some((sc) => sc.beat) ? "explainer" : "cinematic"),
+    // explainer only: series name, the steps of the diagram that light up, the hook's label + chapter
+    series: reel.series || "", steps: reel.steps || [], hook_label: reel.hook_label || "", hook_chapter: reel.hook_chapter || "",
     // what the voice says, per scene: hook, each scene, CTA (Claude writes these; fallbacks read the on-screen text)
     narration: [
       reel.hook_narration || plain(reel.hook),
@@ -73,7 +78,7 @@ function buildHtml(deck, timing = []) {
   const theme = { ...THEMES[deck.theme || "night"], ...(deck.colors || {}) };
   const data = { ...reelScript(deck), timing };
   const vars = { ...theme, handle: esc(deck.handle || "@datawithanki"), pillar: esc(deck.pillar || "Data & AI"), data: JSON.stringify(data).replace(/</g, "\\u003c") };
-  const file = data.style === "film" ? TEMPLATES.film : TEMPLATES.flat;
+  const file = TEMPLATES[data.style] || TEMPLATES.flat;
   let html = fs.readFileSync(file, "utf8").replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
   if (data.lang === "hi") html = withDevanagari(html);
   return html;
@@ -97,8 +102,31 @@ function withDevanagari(html) {
     .replace(/(\d+px )Inter\b/g, "$1Inter, Noto Sans Devanagari"); // fonts of text drawn into canvases
 }
 
+// A slow, soft ambient music bed made here (so there are no music rights to worry about): warm pad chords
+// (Am - F - C - G, 4 s each) with a gentle bell note on every beat change, fading in and out. Deterministic.
+function ambientBed(total) {
+  const n = Math.ceil(total * RATE), out = new Float32Array(n), hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]], BAR = 4;
+  const BELL = [[69, 72, 76, 72], [65, 69, 72, 69], [67, 72, 76, 72], [67, 71, 74, 71]];
+  for (let k = 0; k < n; k++) {
+    const t = k / RATE, bar = Math.floor(t / BAR), bt = t - bar * BAR, ch = CHORDS[bar % 4], nx = CHORDS[(bar + 1) % 4];
+    const xf = Math.max(0, (bt - (BAR - 0.8)) / 0.8); // crossfade into the next chord
+    let v = 0;
+    for (let j = 0; j < 3; j++) for (const [m, g] of [[ch[j], 1 - xf], [nx[j], xf]]) {
+      const f = hz(m - 12);
+      v += g * (Math.sin(2 * Math.PI * f * t) * 0.6 + Math.sin(2 * Math.PI * f * 2.003 * t) * 0.18 + Math.sin(2 * Math.PI * f * 0.5 * t) * 0.25);
+    }
+    v *= 0.045 * (0.85 + 0.15 * Math.sin(2 * Math.PI * 0.11 * t)); // slow breathing
+    // soft bell, one note per second
+    const beat = Math.floor(t), bp = t - beat, note = BELL[bar % 4][beat % 4];
+    v += Math.sin(2 * Math.PI * hz(note) * t) * Math.exp(-bp * 3.2) * Math.min(1, bp * 80) * 0.03;
+    out[k] = v * Math.min(1, t / 2) * Math.min(1, (total - t) / 2.5);
+  }
+  return out;
+}
+
 // Mono 16-bit PCM mixing in plain JS, written as a WAV.
-function mixTrack(total, starts, clips, timing, style) {
+function mixTrack(total, starts, clips, timing, style, withBed = false) {
   const n = Math.ceil(total * RATE), mix = new Float32Array(n);
   const add = (at, samples, gain = 1) => { const o = Math.floor(at * RATE); for (let k = 0; k < samples.length && o + k < n; k++) if (o + k >= 0) mix[o + k] += samples[k] * gain; };
   clips.forEach((c, i) => {
@@ -108,15 +136,25 @@ function mixTrack(total, starts, clips, timing, style) {
     add(starts[i] + (timing[i].vStart || 0), f, 1);
   });
   if (style !== "minimal") {
-    let seed = 3; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-    // whoosh: noise through a sweeping low-pass, swelling into the cut
-    const len = Math.floor(0.42 * RATE), wh = new Float32Array(len);
-    for (let k = 0, y = 0; k < len; k++) { const x = k / len, a = 0.02 + 0.25 * x * x; y += a * (r() - y); wh[k] = y * Math.sin(Math.PI * x) * 0.55; }
-    starts.slice(1).forEach((st) => add(st - 0.3, wh, 0.5));
-    // low hit on the hook
+    // low hit on the hook, so the opening lands
     const hl = Math.floor(0.9 * RATE), hit = new Float32Array(hl);
     for (let k = 0; k < hl; k++) { const tt = k / RATE; hit[k] = Math.sin(2 * Math.PI * (48 + 40 * Math.exp(-tt * 18)) * tt) * Math.exp(-tt * 4.5) * 0.6; }
     add(0.02, hit, 0.7);
+  }
+  // Whooshes on the cuts are off by default (they talk over the voice); REEL_SFX=true brings them back.
+  if (process.env.REEL_SFX === "true" && style !== "minimal") {
+    let seed = 3; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    const len = Math.floor(0.42 * RATE), wh = new Float32Array(len);
+    for (let k = 0, y = 0; k < len; k++) { const x = k / len, a = 0.02 + 0.25 * x * x; y += a * (r() - y); wh[k] = y * Math.sin(Math.PI * x) * 0.55; }
+    starts.slice(1).forEach((st) => add(st - 0.3, wh, 0.5));
+  }
+  // Slow background music when there's no music file: see ambientBed().
+  if (withBed) {
+    const bed = ambientBed(total), voiced = new Float32Array(n);
+    clips.forEach((c, i) => { if (!c.seconds) return; const a = Math.floor((starts[i] + (timing[i].vStart || 0)) * RATE); for (let k = 0; k < c.seconds * RATE && a + k < n; k++) voiced[a + k] = 1; });
+    // duck under the voice: follow it smoothly (attack ~0.15 s, release ~0.6 s)
+    let env = 0; const up = 1 / (0.15 * RATE), down = 1 / (0.6 * RATE);
+    for (let k = 0; k < n; k++) { env += voiced[k] ? Math.min(up, 1 - env) : -Math.min(down, env); mix[k] += bed[k] * (1 - 0.45 * env); }
   }
   let peak = 0; for (const v of mix) peak = Math.max(peak, Math.abs(v));
   const g = peak > 0.95 ? 0.95 / peak : 1;
@@ -175,10 +213,10 @@ async function renderReel(deck, outDir, browser) {
     const total = await page.evaluate(() => window.TOTAL);
     const starts = await page.evaluate(() => window.STARTS);
     const frames = Math.ceil(total * FPS);
-    // 2. sound track: narration + a whoosh on each cut + a low hit on the hook (cinematic), music under it if you added one
+    // 2. sound track: narration over slow background music (your config/reel-music.mp3, or a soft built-in ambient bed), a low hit on the hook
     const wav = path.join(outDir, "reel-voice.wav");
-    fs.writeFileSync(wav, mixTrack(total, starts, spoken.clips, timing, script.style));
     const music = fs.existsSync(MUSIC);
+    fs.writeFileSync(wav, mixTrack(total, starts, spoken.clips, timing, script.style, !music && process.env.REEL_MUSIC !== "off"));
     const audioIn = ["-i", wav, ...(music ? ["-stream_loop", "-1", "-i", MUSIC] : [])];
     const voiced = spoken.clips.some((c) => c.seconds);
     const fade = music
@@ -210,7 +248,7 @@ async function renderReel(deck, outDir, browser) {
   }
 }
 
-module.exports = { renderReel, reelScript, buildHtml };
+module.exports = { renderReel, reelScript, buildHtml, STYLES };
 
 if (require.main === module) {
   const [, , input, out = "./out"] = process.argv;

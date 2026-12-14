@@ -86,9 +86,27 @@ async function split(vo, narrations, lang) {
     if (!ws.length) return { pcm: null, seconds: 0, phrases: [] };
     const a = Math.max(0, ws[0].start - PAD), b = Math.min(total, ws[ws.length - 1].end + PAD);
     const slice = pcm.subarray(Math.floor(a * RATE) * 2, Math.floor(b * RATE) * 2);
-    return { pcm: Buffer.from(slice), seconds: slice.length / 2 / RATE, phrases: phrasesOf(ws, a), text: ws.map((w) => w.w).join(" ") };
+    return scriptText({ pcm: Buffer.from(slice), seconds: slice.length / 2 / RATE, phrases: phrasesOf(ws, a), text: ws.map((w) => w.w).join(" ") }, narrations[i]);
   });
   return { provider: "recording", clips, words };
 }
 
-module.exports = { split, boundaries, phrasesOf, transcribe };
+// Captions show the script as written (speech recognition misspells, drops capitals and acronyms, and
+// garbles Hindi); the recording only gives the timing. Script words are spread over the recognised phrases
+// in proportion to how many words each phrase had.
+function scriptText(clip, narration) {
+  const words = spokenText(narration || "").split(/\s+/).filter(Boolean);
+  if (!words.length || !clip.phrases.length) return clip;
+  const counts = clip.phrases.map((p) => String(p.text).split(/\s+/).filter(Boolean).length);
+  const total = counts.reduce((x, y) => x + y, 0) || 1;
+  let used = 0, seen = 0;
+  const phrases = clip.phrases.map((p, k) => {
+    seen += counts[k];
+    const upto = k === clip.phrases.length - 1 ? words.length : Math.round((seen / total) * words.length);
+    const text = words.slice(used, upto).join(" "); used = Math.max(used, upto);
+    return { ...p, text };
+  }).filter((p) => p.text);
+  return { ...clip, phrases, text: words.join(" ") };
+}
+
+module.exports = { split, boundaries, phrasesOf, transcribe, scriptText };

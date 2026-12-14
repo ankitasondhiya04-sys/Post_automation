@@ -1,0 +1,131 @@
+{
+  "id": "sample-semantic-search-explainer-hi",
+  "title": "How does search understand what you mean?",
+  "pillar": "AI",
+  "theme": "light",
+  "language": "hi",
+  "reel_style": "explainer",
+  "key_points": [
+    "Normal search matches words. 'cheap' and 'budget' are different words to it, so a good product can get no results.",
+    "Embeddings: an AI model turns each piece of text into a list of numbers that captures its meaning, not its spelling.",
+    "Text with similar meaning gets similar numbers, so it sits close together.",
+    "Store the numbers for every product in a vector database.",
+    "At search time, turn the question into numbers too and fetch the nearest ones. This is semantic search.",
+    "The same trick powers RAG: AI apps that answer from your own documents."
+  ],
+  "slides": [
+    {
+      "type": "cover",
+      "kicker": "AI, explained",
+      "title": "Search that understands *meaning*",
+      "subtitle": "Embeddings + vector databases, simply."
+    }
+  ],
+  "reel": {
+    "series": "AI SIMPLIFIED",
+    "steps": [
+      "Embed",
+      "Store",
+      "Search"
+    ],
+    "hook_label": "Interviewer ne poocha",
+    "hook": "किसी ने सर्च किया \"cheap red shoes\"… ऐप ने दिखाए \"budget red sneakers\". कैसे?",
+    "hook_narration": "[curious] इंटरव्यू में पूछा गया... किसी ने सर्च किया चीप रेड शूज़... और ऐप ने दिखाए बजट रेड स्नीकर्स। एक भी शब्द मैच नहीं हुआ। तो ऐप को पता कैसे चला?",
+    "scenes": [
+      {
+        "chapter": "PROBLEM",
+        "beat": "versus",
+        "headline": "नॉर्मल सर्च सिर्फ़ *शब्द* मिलाता है",
+        "labels": [
+          "Keyword search",
+          "आपका मतलब"
+        ],
+        "lines": [
+          "cheap | budget",
+          "red | crimson",
+          "shoes | sneakers"
+        ],
+        "narration": "[serious] नॉर्मल सर्च सिर्फ़ शब्द मैच करता है। चीप और बजट? शूज़ और स्नीकर्स? कंप्यूटर के लिए ये बिल्कुल अलग शब्द हैं।"
+      },
+      {
+        "chapter": "PROBLEM",
+        "beat": "big",
+        "headline": "No results.",
+        "lines": [
+          "…और कस्टमर चला गया"
+        ],
+        "narration": "[sighs] तो सही प्रोडक्ट वहीं पड़ा है... और सर्च बोलता है, नो रिज़ल्ट्स। [pause] और कस्टमर चला जाता है।"
+      },
+      {
+        "chapter": "SOLUTION",
+        "beat": "embed",
+        "headline": "मतलब को *नंबर्स* में बदलो",
+        "step": 0,
+        "term": "Embeddings",
+        "labels": [
+          "cheap",
+          "budget",
+          "red",
+          "sneakers"
+        ],
+        "target": "Vector DB",
+        "narration": "[excited] यहीं आती है असली ट्रिक। एआई मॉडल हर टेक्स्ट को नंबर्स की एक लिस्ट में बदल देता है। ये नंबर्स स्पेलिंग नहीं, मतलब पकड़ते हैं। इन्हें कहते हैं एम्बेडिंग्स।"
+      },
+      {
+        "chapter": "SOLUTION",
+        "beat": "flow",
+        "headline": "एक मतलब, *पास-पास* नंबर्स",
+        "step": 1,
+        "labels": [
+          "cheap ≈ budget",
+          "red ≈ crimson",
+          "shoes ≈ sneakers"
+        ],
+        "lines": [
+          "पास-पास",
+          "पास-पास",
+          "पास-पास"
+        ],
+        "narration": "[softly] जिन शब्दों का मतलब एक जैसा है, उनके नंबर्स भी पास-पास होते हैं। फिर हर प्रोडक्ट के नंबर्स एक वेक्टर डेटाबेस में रख दो।"
+      },
+      {
+        "chapter": "HOW",
+        "beat": "search",
+        "headline": "सबसे *पास* वाला मतलब",
+        "step": 2,
+        "term": "Semantic search",
+        "labels": [
+          "cheap red shoes",
+          "budget red sneakers",
+          "crimson trainers",
+          "red running shoes"
+        ],
+        "target": "Vector DB",
+        "narration": "[confident] जब कोई सर्च करे, तो उसके सवाल को भी नंबर्स में बदलो... और सबसे पास वाले नंबर्स उठा लो। इसे कहते हैं सिमैंटिक सर्च। शब्द नहीं, मतलब।"
+      },
+      {
+        "chapter": "RECAP",
+        "beat": "checklist",
+        "headline": "याद रखो",
+        "labels": [
+          "Embeddings = मतलब के नंबर्स",
+          "Vector DB उन्हें रखता है",
+          "Search = सबसे पास वाले",
+          "यही ट्रिक RAG में भी"
+        ],
+        "narration": "[warm] तो याद रखो। एम्बेडिंग्स मतलब को नंबर्स में बदलते हैं। वेक्टर डेटाबेस उन्हें संभालता है। सर्च बस सबसे पास वाले ढूंढता है। और यही ट्रिक रैग में भी चलती है, यानी एआई जो आपके अपने डॉक्यूमेंट्स से जवाब देता है।"
+      },
+      {
+        "chapter": "QUESTION",
+        "beat": "big",
+        "headline": "आपकी बारी 🤔",
+        "lines": [
+          "Exact product code के लिए?",
+          "Keyword या semantic search?"
+        ],
+        "narration": "[curious] अब एक सवाल आपके लिए। कोई एक्ज़ैक्ट प्रोडक्ट कोड सर्च करे... तो कीवर्ड सर्च बेहतर है या सिमैंटिक सर्च? कमेंट में बताओ।"
+      }
+    ],
+    "cta_narration": "[softly] इसे सेव कर लो, इंटरव्यू में काम आएगा। और ऐसी ही एआई की बातें आसान भाषा में सुनने के लिए फ़ॉलो करो।"
+  }
+}

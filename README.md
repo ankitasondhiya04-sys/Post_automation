@@ -29,9 +29,10 @@ Every new post is a **Reel** by default (pick *Reel + carousel* or *Carousel* pe
 
 The renderer (`src/reel.js` + `src/templates/reel.html`) turns that into a 1080×1920 MP4 for Instagram. It times each scene to the voice, shows **word-by-word captions**, and mixes in the narration plus sound design.
 
-| Look (`REEL_STYLE`) | What you get |
+| Reel style (per post, default `REEL_STYLE`) | What you get |
 |---|---|
-| `cinematic` (default) | slow camera push-ins, film grain, vignette, light sweep + whoosh on every cut, low hit on the hook |
+| `explainer` (default) | an **interactive diagram that builds step by step**, like a system-design breakdown: a chapter label on screen (QUESTION → PROBLEM → SOLUTION → HOW → RECAP), a progress bar per chapter, a row of steps that lights up (e.g. Embed → Store → Search), a **"THIS IS CALLED …"** card when a concept is named, and karaoke captions. Claude picks a diagram per scene: a question in a chat bubble, a container overflowing its limit, a document cut into chunks, items turned into vectors and stored, a query finding its nearest matches, numbered steps, an acronym reveal, wrong-vs-right columns, before → after numbers, a checklist, a big statement, or code typing. It ends on an open question so people comment. Sample: `samples/semantic-search.explainer.json` (+ `.hi.json`) |
+| `cinematic` | slow camera push-ins, film grain, vignette, light sweep + whoosh on every cut, low hit on the hook |
 | `film` | real 3D scenes (three.js): a data city, a glitching table, customer cards, a lineage path the camera flies back along, a quality gate; fog, glow, dust, 24 fps. About 1.5× slower to render |
 | `minimal` | flat background, hairline grid, calm motion, no effects |
 

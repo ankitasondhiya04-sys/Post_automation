@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { boundaries, phrasesOf } = require("../src/voiceover");
+const { boundaries, phrasesOf, scriptText } = require("../src/voiceover");
 
 // fake transcript: one word every 0.4 s, a 0.6 s pause after each sentence
 function transcript(text) {
@@ -42,4 +42,13 @@ test("caption phrases split at punctuation and pauses, relative to the clip star
   assert.equal(ph.length, 2);
   assert.equal(ph[0].text, "Here's the thing.");
   assert.ok(Math.abs(ph[0].start - 0.1) < 1e-9 && Math.abs(ph[1].end - 2.1) < 1e-9);
+});
+
+test("captions use the script's words, with the recording's timing", () => {
+  const clip = { phrases: [{ text: "कमपुटर के लिए", start: 0, end: 1 }, { text: "ये बिलकुल अलग", start: 1.4, end: 2.5 }], text: "x" };
+  const out = scriptText(clip, "[serious] कंप्यूटर के लिए ये बिल्कुल अलग शब्द हैं।");
+  assert.equal(out.text, "कंप्यूटर के लिए ये बिल्कुल अलग शब्द हैं।");
+  assert.deepEqual(out.phrases.map((p) => p.text), ["कंप्यूटर के लिए ये", "बिल्कुल अलग शब्द हैं।"]);
+  assert.deepEqual(out.phrases.map((p) => [p.start, p.end]), [[0, 1], [1.4, 2.5]]);
+  assert.equal(scriptText(clip, "").text, "x"); // no script: keep what was heard
 });

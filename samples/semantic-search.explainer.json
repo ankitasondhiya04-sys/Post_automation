@@ -1,0 +1,48 @@
+{
+  "id": "sample-semantic-search-explainer",
+  "title": "How does search understand what you mean?",
+  "pillar": "AI",
+  "theme": "light",
+  "language": "en",
+  "reel_style": "explainer",
+  "key_points": [
+    "Normal search matches words. 'cheap' and 'budget' are different words to it, so a good product can get no results.",
+    "Embeddings: an AI model turns each piece of text into a list of numbers that captures its meaning, not its spelling.",
+    "Text with similar meaning gets similar numbers, so it sits close together.",
+    "Store the numbers for every product in a vector database.",
+    "At search time, turn the question into numbers too and fetch the nearest ones. This is semantic search.",
+    "The same trick powers RAG: AI apps that answer from your own documents."
+  ],
+  "slides": [
+    { "type": "cover", "kicker": "AI, explained", "title": "Search that understands *meaning*", "subtitle": "Embeddings + vector databases, simply." }
+  ],
+  "reel": {
+    "series": "AI SIMPLIFIED",
+    "steps": ["Embed", "Store", "Search"],
+    "hook_label": "Interview question",
+    "hook": "User searched \"cheap red shoes\". The app showed \"budget red sneakers\". How?",
+    "hook_narration": "[curious] Interview question. Someone searches cheap red shoes… and the app shows budget red sneakers. Not one word matches. So how did it know?",
+    "scenes": [
+      { "chapter": "PROBLEM", "beat": "versus", "headline": "Normal search matches *letters*",
+        "labels": ["Keyword search", "What you meant"], "lines": ["cheap | budget", "red | crimson", "shoes | sneakers"],
+        "narration": "[serious] Normal search only matches words. Cheap and budget? Shoes and sneakers? To a computer, those are completely different words." },
+      { "chapter": "PROBLEM", "beat": "big", "headline": "No results.", "lines": ["…and the customer leaves"],
+        "narration": "[sighs] So the perfect product is right there… and the search says, no results. [pause] The customer just leaves." },
+      { "chapter": "SOLUTION", "beat": "embed", "headline": "Turn meaning into *numbers*", "step": 0, "term": "Embeddings",
+        "labels": ["cheap", "budget", "red", "sneakers"], "target": "Vector DB",
+        "narration": "[excited] Here's the trick. An AI model turns every piece of text into a list of numbers. Those numbers capture the meaning, not the spelling. These are called embeddings." },
+      { "chapter": "SOLUTION", "beat": "flow", "headline": "Same meaning, *close* numbers", "step": 1,
+        "labels": ["cheap ≈ budget", "red ≈ crimson", "shoes ≈ sneakers"], "lines": ["close together", "close together", "close together"],
+        "narration": "[softly] Words that mean the same thing get similar numbers… so they sit close together. Then you store the numbers for every product in a vector database." },
+      { "chapter": "HOW", "beat": "search", "headline": "Find the *nearest* meaning", "step": 2, "term": "Semantic search",
+        "labels": ["cheap red shoes", "budget red sneakers", "crimson trainers", "red running shoes"], "target": "Vector DB",
+        "narration": "[confident] When someone searches, you turn their question into numbers too… and fetch the closest ones. That's semantic search. Meaning, not matching words." },
+      { "chapter": "RECAP", "beat": "checklist", "headline": "Remember this",
+        "labels": ["Embeddings = meaning as numbers", "Vector DB stores them", "Search = fetch the nearest", "Same trick powers RAG"],
+        "narration": "[warm] So, embeddings turn meaning into numbers. A vector database stores them. Search just fetches the nearest. And the same trick powers RAG, AI that answers from your own documents." },
+      { "chapter": "QUESTION", "beat": "big", "headline": "Your turn 🤔", "lines": ["Which is better for exact product codes?", "Keyword or semantic search?"],
+        "narration": "[curious] But here's one for you. Someone searches an exact product code… keyword search or semantic search? Tell me in the comments." }
+    ],
+    "cta_narration": "[softly] Save this for your next interview, and follow for more AI, made simple."
+  }
+}
