@@ -32,6 +32,7 @@ The renderer (`src/reel.js` + `src/templates/reel.html`) turns that into a 1080�
 | Look (`REEL_STYLE`) | What you get |
 |---|---|
 | `cinematic` (default) | slow camera push-ins, film grain, vignette, light sweep + whoosh on every cut, low hit on the hook |
+| `film` | real 3D scenes (three.js): a data city, a glitching table, customer cards, a lineage path the camera flies back along, a quality gate; fog, glow, dust, 24 fps. About 1.5× slower to render |
 | `minimal` | flat background, hairline grid, calm motion, no effects |
 
 **Voice** (`VOICE_PROVIDER`, picked automatically if empty):
@@ -118,6 +119,7 @@ src/server.js            HTTP API + Studio screen + starts the scheduler
 src/generator.js         Claude (Opus 5.5, structured JSON) → Reel script + slides + captions (demo mode without a key)
 src/reel.js              Reel script → voice → frame-by-frame animation → 1080x1920 MP4 (ffmpeg)
 src/templates/reel.html  the Reel look: kinetic type, captions, motion graphics, cinematic/minimal styles
+src/templates/reel-film.html  the 3D film style (three.js, served to the page by src/reel.js)
 src/voice.js             narration: ElevenLabs, Piper (free, offline) or none
 src/calendar.js          content calendar CSV → scheduled posts
 src/render.js            slide JSON → PNG/JPEG (Instagram) + PDF (LinkedIn) with Playwright

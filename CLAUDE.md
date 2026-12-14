@@ -8,7 +8,7 @@ This is **datawithanki Studio**, a small Node.js (22.5+) app with no framework: 
 - Only the official Instagram Content Publishing API and LinkedIn Posts API. Do not add engagement automation (likes, comments, DMs, connection requests).
 - A post must be `approved` to publish; any edit resets it to `ready`. Keep that rule.
 - Slide design lives in `src/templates/slide.html` + `THEMES` in `src/render.js`. Check visual changes with `npm run render:sample` and look at `data/out/sample-sql-window-functions/*.png`.
-- Reels (default Instagram format): `src/reel.js` + `src/templates/reel.html` (every frame drawn by `render(t)`, so keep it deterministic: no CSS animations, no Math.random, use `rnd()`). Voice in `src/voice.js`. Check with `npm run render:reel`, then look at frames (`ffmpeg -ss 5 -i reel.mp4 -frames:v 1 f.png`). Narration must use only Ankita's key points, no invented numbers.
+- Reels (default Instagram format): `src/reel.js` + `src/templates/reel.html` (every frame drawn by `render(t)`, so keep it deterministic: no CSS animations, no Math.random, use `rnd()`). 3D `film` style: `src/templates/reel-film.html` (three.js; same `render(t)` rule). Voice in `src/voice.js`. Check with `npm run render:reel`, then look at frames (`ffmpeg -ss 5 -i reel.mp4 -frames:v 1 f.png`). Narration must use only Ankita's key points, no invented numbers.
 - Voice/rules for the AI: `config/style-guide.md`. Offers/CTAs: `config/offers.json`.
 - Instagram needs JPEG images at a public URL (`PUBLIC_BASE_URL/out/...`); LinkedIn gets the PDF uploaded directly.
 

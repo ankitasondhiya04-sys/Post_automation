@@ -10,8 +10,10 @@ const { THEMES } = require("./render");
 const voice = require("./voice");
 const RATE = voice.RATE;
 
-const TEMPLATE = fs.readFileSync(path.join(__dirname, "templates", "reel.html"), "utf8");
-const FPS = Number(process.env.REEL_FPS || 30);
+// Styles: cinematic / minimal = 2D motion graphics (reel.html); film = 3D sets with a moving camera (reel-film.html, three.js)
+const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html") };
+const fpsFor = (style) => Number(process.env.REEL_FPS || (style === "film" ? 24 : 30)); // film = 24fps, like cinema
+const THREE_DIR = path.dirname(require.resolve("three"));
 // Optional background music: put a royalty-free track you have the rights to at config/reel-music.mp3.
 // Without it the Reel gets a silent track. (The API can't attach Instagram's in-app music library.)
 const MUSIC = process.env.REEL_MUSIC || path.join(__dirname, "..", "config", "reel-music.mp3");
@@ -59,7 +61,8 @@ function buildHtml(deck, timing = []) {
   const theme = { ...THEMES[deck.theme || "night"], ...(deck.colors || {}) };
   const data = { ...reelScript(deck), timing };
   const vars = { ...theme, handle: esc(deck.handle || "@datawithanki"), pillar: esc(deck.pillar || "Data & AI"), data: JSON.stringify(data).replace(/</g, "\\u003c") };
-  return TEMPLATE.replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
+  const file = data.style === "film" ? TEMPLATES.film : TEMPLATES.flat;
+  return fs.readFileSync(file, "utf8").replace(/{{(\w+)}}/g, (_, k) => vars[k] ?? "");
 }
 
 // Mono 16-bit PCM mixing in plain JS, written as a WAV.
@@ -121,7 +124,19 @@ async function renderReel(deck, outDir, browser) {
       // phrases: when each spoken phrase starts/ends, so captions follow the voice (pauses included)
       return { dur, vStart: LEAD, vDur: c.seconds, narration: voice.spokenText(script.narration[i]), phrases: c.phrases };
     });
-    await page.setContent(buildHtml(deck, timing), { waitUntil: "load" });
+    const html = buildHtml(deck, timing);
+    const FPS = fpsFor(script.style);
+    if (script.style === "film") {
+      // serve the page + three.js from a local-only address (nothing leaves the machine), then wait for the 3D scene
+      await page.route("http://reel.local/**", (route) => {
+        const name = new URL(route.request().url()).pathname.slice(1);
+        if (!name) return route.fulfill({ contentType: "text/html", body: html });
+        if (/^three\.(module|core)\.js$/.test(name)) return route.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(THREE_DIR, name)) });
+        return route.fulfill({ status: 404, body: "" });
+      });
+      await page.goto("http://reel.local/", { waitUntil: "load" });
+      await page.waitForFunction(() => window.READY === true, null, { timeout: 30000 });
+    } else await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     const total = await page.evaluate(() => window.TOTAL);
     const starts = await page.evaluate(() => scenes.map((s) => s.start));
