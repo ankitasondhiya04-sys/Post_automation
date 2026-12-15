@@ -16,7 +16,8 @@ const RATE = voice.RATE;
 const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html"), explainer: path.join(__dirname, "templates", "reel-explainer.html"), story: path.join(__dirname, "templates", "reel-story.html") };
 const STYLES = ["story", "explainer", "cinematic", "minimal", "film"];
 const USES_3D = (style) => style === "film" || style === "story";
-const maxScenes = (style) => (style === "story" ? 9 : 8); // one topic per Reel keeps it short
+// one topic per Reel; story + explainer Reels are as long as the topic needs (reel_length), up to 12 scenes
+const maxScenes = (style) => (style === "story" || style === "explainer" ? 12 : 8);
 const fpsFor = (style) => Number(process.env.REEL_FPS || (style === "film" ? 24 : 30)); // film = 24fps, like cinema
 const THREE_DIR = path.dirname(require.resolve("three"));
 // Background music: put a royalty-free track you have the rights to at config/reel-music.mp3 (or set REEL_MUSIC).
@@ -72,6 +73,7 @@ function reelScript(deck) {
     scenes,
     // story only: the thing that travels (the order, the request, the car) and the hook's stamp word
     traveller: reel.traveller || "", hook_big: reel.hook_big || "",
+    world: pickWorld(reel.world, [deck.topic, deck.title, reel.hook, reel.traveller, ...scenes.map((sc) => [sc.place && sc.place.label, sc.headline].join(" "))].join(" ")),
     cta: {
       headline: ctaHead || (hi ? "काम का *लगा*?" : "Found this *useful*?"), keyword: cta.keyword || "", offer: cta.offer || cta.note || "",
       pill: cta.keyword ? (hi ? `${cta.keyword} कमेंट करो` : `Comment ${cta.keyword}`) : "",
@@ -80,6 +82,20 @@ function reelScript(deck) {
     lang: hi ? "hi" : "en",
     handle: deck.handle || "@datawithanki",
   };
+}
+
+// story only: which world the traveller moves through. Claude picks one (reel.world); otherwise guess from the words.
+const WORLDS = ["street", "rail", "river", "factory"];
+const WORLD_HINTS = [
+  ["rail", /\b(pipeline|stream|streaming|kafka|etl|elt|schedul|airflow|cron|partition|batch window|dag|orchestrat|backfill)/i],
+  ["river", /\b(flow|lake|lakehouse|sync|replicat|river|water|cdc|change data|ingest|upstream|downstream|delta|iceberg)/i],
+  ["factory", /\b(transform|assembly|factory|build|training|train(ing)? a model|fine.?tun|feature engineering|dbt|clean|cleaning|pipeline stage|embedding|chunk)/i],
+];
+function pickWorld(world, words = "") {
+  if (WORLDS.includes(world)) return world;
+  let best = "street", score = 0;
+  for (const [w, re] of WORLD_HINTS) { const n = (String(words).match(new RegExp(re.source, "gi")) || []).length; if (n > score) { best = w; score = n; } }
+  return best;
 }
 
 function buildHtml(deck, timing = []) {
@@ -259,7 +275,7 @@ async function renderReel(deck, outDir, browser) {
   }
 }
 
-module.exports = { renderReel, reelScript, buildHtml, STYLES, maxScenes };
+module.exports = { pickWorld, renderReel, reelScript, buildHtml, STYLES, maxScenes };
 
 if (require.main === module) {
   const [, , input, out = "./out"] = process.argv;

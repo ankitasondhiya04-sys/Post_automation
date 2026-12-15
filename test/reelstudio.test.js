@@ -105,3 +105,24 @@ test("story Reels: the prompt carries config/reel-style.md, and the script keeps
   assert.ok(s.scenes.length <= 9, "one topic: at most 9 scenes");
   assert.equal(s.narration.length, deck.reel.scenes.length + 2);
 });
+
+test("story worlds: Claude's pick wins, otherwise the topic's words choose one", () => {
+  const { pickWorld, reelScript } = require("../src/reel");
+  assert.equal(pickWorld("river", "kafka pipeline"), "river");
+  assert.equal(pickWorld("", "Kafka streaming pipeline"), "rail");
+  assert.equal(pickWorld(undefined, "CDC keeps the lake in sync"), "river");
+  assert.equal(pickWorld("", "dbt transforms raw rows"), "factory");
+  assert.equal(pickWorld("", "Order placed at the restaurant"), "street");
+  const deck = require("../samples/food-order-queue.story.json");
+  assert.ok(["street", "rail", "river", "factory"].includes(reelScript(deck).world));
+});
+
+test("reel length: Ankita's choice is a fixed rule, auto lets the topic pick, scenes are capped", () => {
+  const { buildPrompt, REEL_LENGTHS } = require("../src/generator");
+  assert.deepEqual(REEL_LENGTHS, ["auto", "short", "standard", "long"]);
+  const post = { topic: "Primary keys", pillar: "SQL & Python", format: "reel", key_points: "a\nb", reel_style: "story" };
+  assert.match(buildPrompt({ ...post, reel_length: "short" }, null), /LENGTH \(chosen by Ankita, keep to it\): short: 4-5 scenes/);
+  assert.match(buildPrompt({ ...post, reel_length: "auto" }, null), /let the topic decide/);
+  assert.match(buildPrompt(post, null), /let the topic decide/);
+  assert.doesNotMatch(buildPrompt({ ...post, reel_style: "cinematic" }, null), /LENGTH/);
+});

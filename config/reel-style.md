@@ -17,17 +17,17 @@ These never change from one Reel to the next. They are what makes the series loo
 
 | Element | Always |
 |---|---|
-| World | One dusk 3D street: indigo sky fading to a warm orange horizon, a lit skyline, one road |
-| Traveller | One small white van carrying a glowing orange parcel with a 1-word tag (ORDER, REQUEST, QUERY...) |
-| Stops | One building per stop, on alternating sides of the road, with a big upright lit sign |
+| World | One lit 3D city world, chosen to fit the topic (section 5c): a street, a railway, a river or an assembly line |
+| Traveller | One white traveller carrying one glowing orange piece of cargo with a 1-word tag (ORDER, REQUEST, QUERY...) |
+| Stops | One building per stop, on alternating sides of the route, with a big upright lit sign |
 | Words | Big white bold capitals in the lower third, with one accent word in yellow |
 | Naming a term | Small yellow "THIS IS CALLED" above the term in big yellow capitals |
 | Punch moments | Black sign chips with a white border, 1-3 words ("WAIT, WHAT?", "NOT A BUG") |
 | Top of frame | Two small mono chips: series on the left, @datawithanki on the right. No progress bar |
 | Pace | A new camera shot on every spoken phrase, about every 2-3 seconds |
-| Ending | The camera rises over the whole road, the frame darkens, "This is @datawithanki" |
+| Ending | The camera rises over the whole route, the frame darkens, "This is @datawithanki" |
 | Sound | Ankita's voice in one take, a slow soft music bed, one low hit on the first line. No whooshes |
-| Length | 45-60 seconds, 6-8 scenes, ONE topic |
+| Length | As long as the topic needs (section 2b): about 30-40 s for one simple idea, 45-60 s for most, up to 90 s for a deep one. ONE topic |
 
 ### Exact values (used by the template; keep them when editing it)
 - **Colours**
@@ -124,7 +124,20 @@ Rules across domains:
 8. **Comment question.** A specific, easy question people can answer from their own life
    ("When does your FASTag SMS come: at the toll, or at home?"), plus save / send to a friend.
 
-### The Reel second by second (about 55 s)
+## 2b. Length: the topic decides
+Ankita picks Auto, Short, Standard or Long in Reel Studio. With Auto, pick the shortest one that tells
+the whole story, and never pad.
+
+| Length | Scenes | Narration | Seconds | Use it for |
+|---|---|---|---|---|
+| Short | 4-5 | about 80-110 words | 30-40 | one simple idea or a single fact (what a primary key is) |
+| Standard | 6-8 | about 130-170 words | 45-60 | most topics: one concept with a few steps |
+| Long | 9-11 | about 200-260 words | 70-90 | only when every key point is a step the viewer needs (a whole pipeline, a system design walk-through) |
+
+A Short Reel keeps the hook, one stop, the memorable line and the question (it drops the naive way and
+the twist). A Long Reel adds stops, never filler: each extra scene is a new stop or a step of the same idea.
+
+### The Reel second by second (Standard, about 55 s)
 
 | Time | Beat | On screen |
 |---|---|---|
@@ -161,7 +174,7 @@ Rules across domains:
 - **No progress bar** at the top. No karaoke captions: the big words carry the scene.
 
 ## 5. Visual language
-- A **full-frame 3D street world at dusk**: deep indigo sky fading to a warm orange horizon, a lit city
+- A **full-frame 3D world** (the street at dusk shown here; the other worlds in section 5c): deep indigo sky fading to a warm orange horizon, a lit city
   skyline, a road with lane dashes, yellow-and-black kerbs, paved sidewalks, warm street lamps on the
   central divider, trees. Nothing flat or empty: every frame is the world.
 - **One building per stop** of the story, on alternating sides of the road, with a big lit sign
@@ -176,6 +189,24 @@ Rules across domains:
 - The end pulls up into the sky over the whole road, with the brand card.
 - Our own brand and words: never copy another creator's names, logos or sign text.
 
+## 5c. Worlds: similar, never the same
+Every Reel keeps the signature (section 0), but the world it is filmed in fits the topic, and the details
+change from Reel to Reel. Pick the world (reel.world) whose picture matches the idea:
+
+| World | Traveller | Sky | Fits topics like |
+|---|---|---|---|
+| street | a white van with a glowing parcel on the roof | dusk | orders, requests, APIs, payments, tolls, logins, caching |
+| rail | a white train pulling a wagon with a glowing container | night | pipelines, streaming, Kafka, schedules, ETL, job queues |
+| river | a white boat with a glowing cargo box | sunrise | data flowing, lakes, sync, replication, CDC, ingestion |
+| factory | a glowing crate riding a conveyor belt | neon | transforms, cleaning, batch jobs, model training, embeddings |
+
+- The stops are the same place kinds in every world (kitchen, queue, database, bank...), standing beside
+  the road, the platform, the river bank or the belt.
+- "Busy" means a line of others ahead of the traveller in every world: cars, trains, boats or crates.
+- Each Reel also gets its own skyline, trees, building heights and lit windows (seeded from its words),
+  so two Reels in the same world still look different. The same script always gives the same picture.
+- If no world is given, the app guesses one from the topic's words; when nothing fits, it uses the street.
+
 ## 5b. Editor's rules (what a viewer should never see)
 - Every sign is upright, faces the oncoming van and reads from both directions. No pole, lamp or tree
   crosses a sign.
@@ -188,7 +219,8 @@ Rules across domains:
   that ghost over the next shot.
 - Words stay in Instagram's safe area: nothing in the bottom 380 px (caption) or the right 150 px (buttons).
 - No internal labels on screen (chapter names like PROBLEM / RECAP). Cards show real words, not placeholders.
-- The van stays in its lane; stuck cars stand ahead of it, never between it and the camera.
+- The traveller stays in its lane, track or belt; the ones stuck in line stand ahead of it, never between
+  it and the camera. Nothing stands in the water or on the tracks.
 - Soft lamp glow, not glare; far windows are window-sized.
 - A darkened, centred end card, big enough to read.
 
@@ -199,12 +231,12 @@ Rules across domains:
 - No whooshes or transition sounds.
 
 ## 7. Checklist before a Reel goes out
-- [ ] Looks like the series: dusk street, white van, big lower-third words, yellow accent, end card
+- [ ] Looks like the series: a lit 3D world that fits the topic, one white traveller, big lower-third words, yellow accent, end card
 - [ ] Opens on an everyday moment, not a question or an interview line
 - [ ] One traveller, one journey that suits the domain, every scene is a stop on it
 - [ ] Every term is explained in plain words before it's named; max 2 terms
 - [ ] Has a twist / edge case and one memorable closing line
 - [ ] Ends with a specific comment question (and Part 2 if ideas were left out)
 - [ ] All facts and numbers come from Ankita's key points
-- [ ] ONE topic; 45-60 seconds, 6-8 scenes, about 3 words a second
+- [ ] ONE topic; the length fits it (section 2b), about 3 words a second
 - [ ] Signs readable and uncovered, words inside the safe area, no jump cuts

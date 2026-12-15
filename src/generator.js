@@ -42,7 +42,7 @@ const DRAFT_SCHEMA = {
         hook: str,
         hook_narration: str,
         hook_label: str, series: str, steps: { type: "array", items: str }, // explainer style only
-        traveller: str, hook_big: str, // story style only
+        traveller: str, hook_big: str, world: { type: "string", enum: ["street", "rail", "river", "factory"] }, // story style only
         cta_narration: str,
         scenes: {
           type: "array",
@@ -99,7 +99,7 @@ Rules for reel (these replace the cinematic rules above where they differ):
 - hook_label: the small label above it, 1-3 words, e.g. "Interview question", "Real problem", "Ever wondered?" (in Hindi Reels, Hinglish in Latin letters is fine, e.g. "Interviewer ne poocha").
 - series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA IN 60s", "SYSTEM DESIGN".
 - steps: optional, 2-4 one-word steps of the main mechanism (e.g. ["Retrieve", "Augment", "Generate"] or ["Embed", "Store", "Search"]). They form a row of cards that lights up as the Reel goes; scenes say which one is active with step (0-based). Leave empty if the topic has no clear steps.
-- scenes: 5-8 scenes, fast like a real explainer (each narration 10-28 words; about 3 words a second). Order: QUESTION/PROBLEM first (make the viewer feel the problem), then SOLUTION and HOW (the concept, then its steps), then RECAP. End the last scene with an open follow-up question that makes people comment (e.g. "But what if the answer is split across two chunks? How would you fix it? Tell me in the comments."), using chapter QUESTION and beat big.
+- scenes: as many as LENGTH below says, fast like a real explainer (each narration 10-28 words; about 3 words a second). Order: QUESTION/PROBLEM first (make the viewer feel the problem), then SOLUTION and HOW (the concept, then its steps), then RECAP. End the last scene with an open follow-up question that makes people comment (e.g. "But what if the answer is split across two chunks? How would you fix it? Tell me in the comments."), using chapter QUESTION and beat big.
 - per scene: chapter (QUESTION | PROBLEM | WHY | SOLUTION | HOW | EXAMPLE | RECAP), headline (max 6 words, *accent* allowed), and beat, the diagram to animate:
     "overload": a container filling up past its limit (AI context window, a server, a table). target = the container name; figures = ["<total>", "<limit>"] ONLY if both numbers are in the key points; lines[0] = the short warning shown when full.
     "split": a document cut into pieces (chunking, partitioning, sharding). labels = [file name, small subtitle].
@@ -129,8 +129,9 @@ How to fill reel for this style:
 - hook_narration: the everyday scene in 1-2 sentences, max 30 words, starting with a cue, e.g. "[curious] You tap Place order. And before you even lock your phone... the kitchen already knows."
 - hook_big: optional 1-3 stamp words over the hook (e.g. "2 SEC"), only if the key points give the fact; else "".
 - series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA STORIES".
-- ONE topic only: pick the single concept from the key points that answers the opening paradox; leave other ideas out (mention them as "Part 2" in the last scene's question if they're strong). The whole narration (hook + scenes + CTA) is about 130-170 words, so the Reel is 45-60 seconds.
-- scenes: 6-8 scenes following the structure in section 2 (paradox, not-a-bug, naive way, the journey stop by stop, twist, memorable line, comment question as the last scene). Each narration 10-25 words.
+- world: where the journey happens (section 5c of the style guide): "street" (a van on a road: orders, requests, APIs, payments, tolls, logins), "rail" (a train on tracks: pipelines, streaming, Kafka, schedules, ETL, queues of jobs), "river" (a boat on water: data flowing, lakes, sync, replication, CDC, ingestion), "factory" (a crate on a conveyor belt: transforms, cleaning, batch jobs, model training, embeddings). Pick the one whose picture matches the topic; the places stay the same kinds.
+- ONE topic only: pick the single concept from the key points that answers the opening paradox; leave other ideas out (mention them as "Part 2" in the last scene's question if they're strong). Length: see LENGTH below.
+- scenes: follow the structure in section 2 (paradox, not-a-bug, naive way, the journey stop by stop, twist, memorable line, comment question as the last scene). Each narration 10-25 words.
 - The picture changes on every spoken phrase (the camera cuts to a new angle), so write narration in short phrases of 4-10 words separated by commas or full stops.
 - per scene:
     place: where the traveller is now: kind (one of: ${PLACES.join(", ")}) + label (1-2 words shown on the place, e.g. "Kitchen", "Order queue", "Bank", "Vector DB"). Scenes that stay at the same stop repeat the same kind + label; a new stop = a new place. Use 3-5 different places in total, in journey order. Optional place.state: "down" when the scene says the place stops / fails / is offline (it greys out, tickets pile up), "busy" for a rush or overload (it shakes); else "".
@@ -152,6 +153,25 @@ const HINDI = `LANGUAGE: HINDI. The Reel and the Instagram caption are in Hindi 
 - If there is an offer, keep the comment keyword in English capitals (e.g. "ROADMAP कमेंट करो") so everyone comments the same word.
 - slides (carousel) may stay in English.`;
 
+// How long the Reel is. auto = Claude picks by how much the topic needs; never padded.
+const LENGTHS = {
+  short: { words: "80-110", secs: "30-40", scenes: "4-5", max: 6 },
+  standard: { words: "130-170", secs: "45-60", scenes: "6-8", max: 9 },
+  long: { words: "200-260", secs: "70-90", scenes: "9-11", max: 12 },
+};
+const REEL_LENGTHS = ["auto", ...Object.keys(LENGTHS)];
+const sceneCap = (post) => (LENGTHS[post.reel_length] || LENGTHS.long).max;
+function lengthRule(post) {
+  const L = LENGTHS[post.reel_length];
+  const line = (k) => `${k}: ${LENGTHS[k].scenes} scenes, about ${LENGTHS[k].words} words of narration in total (hook + scenes + CTA), ${LENGTHS[k].secs} seconds`;
+  if (L) return `LENGTH (chosen by Ankita, keep to it): ${line(post.reel_length)}. Each scene narration 10-25 words.`;
+  return `LENGTH: let the topic decide, and never pad. Pick one:
+- ${line("short")}: one simple idea or a single fact (e.g. "what is a primary key").
+- ${line("standard")}: most topics, one concept with a few steps.
+- ${line("long")}: only when every key point is a step the viewer needs (e.g. a whole pipeline or a system design walk-through).
+Each scene narration 10-25 words.`;
+}
+
 function buildPrompt(post, offer) {
   return `${STYLE}
 
@@ -168,7 +188,7 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 - Instagram caption CTA: "Comment ${offer.ig_keyword} and I'll DM you ${offer.slide_offer.replace(/\*/g, "")}."
 - LinkedIn CTA (use as written, near the end): "${offer.linkedin_cta}"` : "None. End Instagram with save/send, LinkedIn with a question."}
 
-${SCHEMA}${({ explainer: `\n\n${EXPLAINER}`, story: `\n\n${STORY}` })[scriptFamily(post.reel_style || DEFAULT_REEL_STYLE)] || ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
+${SCHEMA}${({ explainer: `\n\n${EXPLAINER}\n\n${lengthRule(post)}`, story: `\n\n${STORY}\n\n${lengthRule(post)}` })[scriptFamily(post.reel_style || DEFAULT_REEL_STYLE)] || ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
 }
 
 // reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models
@@ -235,7 +255,7 @@ const PLACE_HINTS = [
 ];
 const FALLBACK_STOPS = [["shop", "Office"], ["laptop", "Workdesk"], ["chart", "Results"], ["warehouse", "Store room"], ["cloud", "Cloud"], ["globe", "Outside world"]];
 function demoStory(post, points) {
-  const pts = points.slice(0, 5);
+  const pts = points.slice(0, { short: 3, standard: 5, long: 8 }[post.reel_length] || 5);
   // the key point itself is the headline (never cut mid-phrase), with the place's word as the yellow accent;
   // only a very long point is shortened, at a clause break or else to 13 words ending on a real word
   const headline = (p, label) => {
@@ -262,7 +282,7 @@ function demoStory(post, points) {
   const first = stops[0] || { kind: "server", label: "Server", state: "" };
   return {
     hook: "Behind the *screen*", hook_narration: `You tap, and it just works. [pause] Here's what really happens behind the screen.`,
-    series: "DATA STORIES", traveller: "REQUEST", hook_big: "",
+    series: "DATA STORIES", traveller: "REQUEST", hook_big: "", world: "", // reel.js picks the world from the words
     scenes: [
       ...pts.map((p, i) => ({ headline: headline(p, stops[i].label), narration: p, place: stops[i], zone: "", chapter: "", lines: [], visual: "none", big: i === 0 ? "WAIT, WHAT?" : "" })),
       { headline: "Which stop *surprised* you?", narration: "That's the whole journey. Which stop surprised you? Tell me in the comments.", place: stops.at(-1) || first, zone: "", chapter: "", lines: [], visual: "none", big: "" },
@@ -304,10 +324,10 @@ async function generate(post, offer, feedback) {
   const draft = process.env.ANTHROPIC_API_KEY ? await callClaude(buildPrompt(post, offer), feedback) : demoDraft(post, offer);
   draft.slides = (draft.slides || []).filter((s) => s.type !== "cta").slice(0, 9);
   draft.slides.push(ctaSlide(offer));
-  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, scriptFamily(post.reel_style || DEFAULT_REEL_STYLE) === "story" ? 9 : 8);
+  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, scriptFamily(post.reel_style || DEFAULT_REEL_STYLE) === "cinematic" ? 8 : sceneCap(post));
   draft.ig_hashtags = (draft.ig_hashtags || []).slice(0, 5); // Instagram caps posts at 5 hashtags
   if (!draft.ig_hashtags.includes("#datawithanki")) draft.ig_hashtags.splice(4, 1, "#datawithanki");
   return draft;
 }
 
-module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE, scriptFamily };
+module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE, REEL_LENGTHS, scriptFamily };

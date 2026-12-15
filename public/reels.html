@@ -106,6 +106,13 @@
             <label><input type="radio" name="look" value="story" checked>Story world</label>
             <label><input type="radio" name="look" value="explainer">Explainer</label>
           </div></div>
+        <div><label>Length</label>
+          <div class="seg" id="length" title="Auto lets the topic decide: about 30 s for one simple idea, up to 90 s for a deep one">
+            <label><input type="radio" name="length" value="auto" checked>Auto</label>
+            <label><input type="radio" name="length" value="short">Short ~35s</label>
+            <label><input type="radio" name="length" value="standard">Standard ~55s</label>
+            <label><input type="radio" name="length" value="long">Long ~80s</label>
+          </div></div>
         <div><label>Language</label>
           <div class="seg" id="lang">
             <label><input type="radio" name="lang" value="en" checked>English</label>
@@ -227,7 +234,7 @@ function useIdea(i) {
 }
 function choices() {
   const platforms = [$("pIg").checked && "instagram", $("pLi").checked && "linkedin"].filter(Boolean);
-  return { format: radio("format"), language: radio("lang"), reel_style: radio("look") || "story", platforms, scheduled_at: $("when").value ? new Date($("when").value).toISOString() : undefined };
+  return { format: radio("format"), language: radio("lang"), reel_style: radio("look") || "story", reel_length: radio("length") || "auto", platforms, scheduled_at: $("when").value ? new Date($("when").value).toISOString() : undefined };
 }
 async function makeIdea(i, btn) {
   const t = IDEAS[i];
@@ -252,7 +259,7 @@ $("auto").onclick = async () => {
   $("makeErr").textContent = "";
   $("auto").disabled = true;
   const c = choices();
-  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, reel_style: c.reel_style, domain: DOMAIN, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
+  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, reel_style: c.reel_style, reel_length: c.reel_length, domain: DOMAIN, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
   catch (e) { $("makeErr").style.color = ""; $("makeErr").textContent = e.message; } finally { $("auto").disabled = false; }
 };
 $("find").onclick = () => loadTrends(false);
@@ -340,7 +347,7 @@ async function redo(id, btn) {
 async function twin(id, language, btn) {
   const p = POSTS.find((x) => x.id === id);
   btn.disabled = true;
-  try { await api("/api/ideas", { method: "POST", body: { topic: p.topic, key_points: p.key_points, extra_notes: p.extra_notes, pillar: p.pillar, format: p.format, platforms: p.platforms, theme: p.theme, offer_id: p.offer_id, reel_style: p.reel_style, language } }); }
+  try { await api("/api/ideas", { method: "POST", body: { topic: p.topic, key_points: p.key_points, extra_notes: p.extra_notes, pillar: p.pillar, format: p.format, platforms: p.platforms, theme: p.theme, offer_id: p.offer_id, reel_style: p.reel_style, reel_length: p.reel_length, language } }); }
   catch (e) { alert(e.message); }
   load();
 }

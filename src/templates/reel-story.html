@@ -89,6 +89,28 @@ const accent = (s = "") => esc(s).replace(/\*(.+?)\*/g, '<span class="acc">$1</s
 const plain = (s = "") => String(s).replace(/\*/g, "");
 const hr = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }; // deterministic "random"
 const $ = (q) => document.querySelector(q);
+// The world the story happens in (config/reel-style.md, section 5c). Same signature look in all of them;
+// what changes is the ground, the traveller, the lamps and the time of day, so it fits the topic.
+const WORLD = ["street", "rail", "river", "factory"].includes(REEL.world) ? REEL.world : "street";
+// a seed from this Reel's words: skyline, trees and windows differ a little from Reel to Reel ("similar, not same")
+const SEED = [...String(REEL.hook || "") + (REEL.scenes || []).map((x) => x.headline || "").join("|")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
+const hs = (i) => hr(i + SEED * 1.37);
+const SKIES = {
+  dusk:    { stops: [[0, "#0B1233"], [0.34, "#1E2A66"], [0.45, "#4A3F86"], [0.49, "#B5708A"], [0.515, "#F2A06B"], [0.53, "#3A3355"], [1, "#0B0F22"]], fog: "#3B3561", hemi: [0x9DB0FF, 0x2A2238], warm: 0xFFB070 },
+  night:   { stops: [[0, "#050A1C"], [0.34, "#0D1A45"], [0.45, "#1E3272"], [0.49, "#3D5DA6"], [0.515, "#86A8DE"], [0.53, "#1F2C4C"], [1, "#060916"]], fog: "#1C2A50", hemi: [0x8FB0FF, 0x1A2036], warm: 0xBFD4FF },
+  sunrise: { stops: [[0, "#1B1742"], [0.34, "#3E3B82"], [0.45, "#8B6BA8"], [0.49, "#F09EA0"], [0.515, "#FFD28C"], [0.53, "#4C3B57"], [1, "#100E22"]], fog: "#5C4C72", hemi: [0xFFC9B8, 0x2A2238], warm: 0xFFC890 },
+  neon:    { stops: [[0, "#0D0820"], [0.34, "#2A1250"], [0.45, "#5A2A86"], [0.49, "#C2508C"], [0.515, "#FF7C6C"], [0.53, "#2A1A40"], [1, "#0A0718"]], fog: "#3A2254", hemi: [0xC9A8FF, 0x221A38], warm: 0xFFA0D0 },
+};
+// bx: how far the buildings stand from the middle; prop: where the thing in front of each building stands;
+// py: height of the ground the buildings stand on (platform, riverbank); trav: the traveller's height and tag height;
+// queue: how the "busy" line forms ahead of the traveller
+const WORLDS = {
+  street:  { sky: "dusk",    bx: 10.5, prop: 3.4, py: 0,    travY: 0.02, tagY: 3.1, qOff: 6.5,  qGap: 5.2, qN: 5, lamp: "#FFD9A0" },
+  rail:    { sky: "night",   bx: 12,   prop: 6.2, py: 0.55, travY: 0.3,  tagY: 4.3, qOff: 12.5, qGap: 11,  qN: 3, lamp: "#D6E4FF" },
+  river:   { sky: "sunrise", bx: 13.5, prop: 7.8, py: 0.8,  travY: 0.05, tagY: 3.2, qOff: 7.5,  qGap: 6.8, qN: 4, lamp: "#FFD9A0" },
+  factory: { sky: "neon",    bx: 10.5, prop: 4.9, py: 0,    travY: 1.0,  tagY: 2.7, qOff: 2.6,  qGap: 2.2, qN: 6, lamp: "#E6F0FF" },
+};
+const WD = WORLDS[WORLD], SKY = SKIES[WD.sky];
 await document.fonts.load("900 80px Inter"); // signs are drawn into canvases: the font must be there first
 
 // ---------- timeline -------------------------------------------------------------------------
@@ -122,7 +144,7 @@ scenes.forEach((s, i) => {
   s._place = places[k]; s._pi = k;
 });
 const GAP = 30;                         // road distance between stops
-places.forEach((p, k) => { p.side = k % 2 ? -1 : 1; p.z = -k * GAP; p.pos = new THREE.Vector3(p.side * 10.5, 0, p.z); p.stop = new THREE.Vector3(-2.2, 0, p.z + 6); }); // the van keeps to its lane (left, as in India)
+places.forEach((p, k) => { p.side = k % 2 ? -1 : 1; p.z = -k * GAP; p.pos = new THREE.Vector3(p.side * WD.bx, WD.py, p.z); p.stop = new THREE.Vector3(-2.2, 0, p.z + 6); }); // the van keeps to its lane (left, as in India)
 const ROAD_END = -(places.length - 1) * GAP - 120;
 
 // ---------- renderer, sky, fog ------------------------------------------------------------------
@@ -137,17 +159,17 @@ const canvasTex = (w, h, draw) => { const c = document.createElement("canvas"); 
 // dusk sky: deep indigo above, violet, then a warm glow at the horizon
 const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: canvasTex(8, 512, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h);
-  [[0, "#0B1233"], [0.34, "#1E2A66"], [0.45, "#4A3F86"], [0.49, "#B5708A"], [0.515, "#F2A06B"], [0.53, "#3A3355"], [1, "#0B0F22"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  SKY.stops.forEach(([o, c]) => gr.addColorStop(o, c));
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 }) }));
 scene.add(sky);
-scene.fog = new THREE.Fog(new THREE.Color("#3B3561"), 70, 420);
-scene.add(new THREE.HemisphereLight(0x9DB0FF, 0x2A2238, 1.15));
+scene.fog = new THREE.Fog(new THREE.Color(SKY.fog), 70, 420);
+scene.add(new THREE.HemisphereLight(SKY.hemi[0], SKY.hemi[1], 1.15));
 const moon = new THREE.DirectionalLight(0xC9D4FF, 1.5);
 moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
 Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 160 }); moon.shadow.bias = -0.0004; moon.shadow.radius = 4;
 scene.add(moon, moon.target);
-const warm = new THREE.PointLight(0xFFB070, 160, 45, 1.6); scene.add(warm);   // street-lamp light that travels with the shot
+const warm = new THREE.PointLight(SKY.warm, 160, 45, 1.6); scene.add(warm);   // street-lamp light that travels with the shot
 
 // ---------- materials + shapes -----------------------------------------------------------------
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.6, metalness: 0.05, ...o });
@@ -157,37 +179,97 @@ const cyl = (rt, rb, h, m, seg = 24) => { const g = new THREE.Mesh(new THREE.Cyl
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 const PAL = { blue: "#2F6BFF", orange: "#FF8A3D", red: "#E5484D", teal: "#14B8A6", yellow: "#FFC53D", pink: "#F25C8A", slate: "#4B5568", white: "#F2F0EA", green: ACC, violet: ACC2 };
 
-// ground: road with lane dashes, kerbs, sidewalks (pavers), grass
+// ground: one per world. Street: road, kerbs, sidewalks. Railway: two tracks, platforms. River: water, stone banks,
+// a promenade. Assembly line: a conveyor belt across a yard.
 const LEN = -ROAD_END + 160;
-const asphalt = canvasTex(256, 2048, (g, w, h) => {
-  g.fillStyle = "#2B2F3A"; g.fillRect(0, 0, w, h);
-  for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(255,255,255,${0.02 + hr(k) * 0.04})`; g.fillRect(hr(k * 3) * w, hr(k * 7) * h, 2, 2); }
-  g.fillStyle = "#E9E6DC"; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h);
-  for (let y = 0; y < h; y += 64) { g.fillStyle = "#F2EEE2"; g.fillRect(w / 2 - 3, y, 6, 34); }
-});
-asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.repeat.set(1, LEN / 60);
-const road = new THREE.Mesh(new THREE.PlaneGeometry(9, LEN), mat("#ffffff", { map: asphalt, roughness: 0.85 }));
-road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -LEN / 2 + 80); road.receiveShadow = true; scene.add(road);
+const longBox = (w, h, x, y, m) => at(box(w, h, LEN, m), x, y, -LEN / 2 + 80);
 const pavers = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#8C8E98"; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = `hsl(228,6%,${50 + hr(x * 9 + y * 31) * 10}%)`; g.fillRect(x * 32 + 1 + (y % 2) * 16, y * 32 + 1, 30, 30); } });
 pavers.wrapS = pavers.wrapT = THREE.RepeatWrapping; pavers.repeat.set(3, LEN / 10);
-for (const sd of [-1, 1]) {
-  const walk = new THREE.Mesh(new THREE.PlaneGeometry(10, LEN), mat("#ffffff", { map: pavers, roughness: 0.9 }));
-  walk.rotation.x = -Math.PI / 2; walk.position.set(sd * 9.5, 0.06, -LEN / 2 + 80); walk.receiveShadow = true; scene.add(walk);
-  // yellow-and-black kerb, in pieces
-  for (let z = 80; z > ROAD_END - 60; z -= 2) scene.add(at(box(0.35, 0.22, 2, mat(Math.round(z / 2) % 2 ? "#FFC53D" : "#1A1D26")), sd * 4.6, 0.11, z));
+const walkway = (x0, x1, y) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, LEN), mat("#ffffff", { map: pavers, roughness: 0.9 })); w.rotation.x = -Math.PI / 2; w.position.set((x0 + x1) / 2, y, -LEN / 2 + 80); w.receiveShadow = true; scene.add(w); };
+let belt = null, water = null;
+if (WORLD === "street") {
+  const asphalt = canvasTex(256, 2048, (g, w, h) => {
+    g.fillStyle = "#2B2F3A"; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(255,255,255,${0.02 + hr(k) * 0.04})`; g.fillRect(hr(k * 3) * w, hr(k * 7) * h, 2, 2); }
+    g.fillStyle = "#E9E6DC"; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h);
+    for (let y = 0; y < h; y += 64) { g.fillStyle = "#F2EEE2"; g.fillRect(w / 2 - 3, y, 6, 34); }
+  });
+  asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.repeat.set(1, LEN / 60);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, LEN), mat("#ffffff", { map: asphalt, roughness: 0.85 }));
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -LEN / 2 + 80); road.receiveShadow = true; scene.add(road);
+  for (const sd of [-1, 1]) {
+    const walk = new THREE.Mesh(new THREE.PlaneGeometry(10, LEN), mat("#ffffff", { map: pavers, roughness: 0.9 }));
+    walk.rotation.x = -Math.PI / 2; walk.position.set(sd * 9.5, 0.06, -LEN / 2 + 80); walk.receiveShadow = true; scene.add(walk);
+    // yellow-and-black kerb, in pieces
+    for (let z = 80; z > ROAD_END - 60; z -= 2) scene.add(at(box(0.35, 0.22, 2, mat(Math.round(z / 2) % 2 ? "#FFC53D" : "#1A1D26")), sd * 4.6, 0.11, z));
+  }
+} else if (WORLD === "rail") {
+  // gravel bed, two tracks (sleepers drawn into a texture, steel rails on top), raised platforms both sides
+  const bed = canvasTex(256, 1024, (g, w, h) => { g.fillStyle = "#3A3A42"; g.fillRect(0, 0, w, h); for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(255,255,255,${0.03 + hr(k) * 0.07})`; g.fillRect(hr(k * 3) * w, hr(k * 7) * h, 3, 3); } });
+  bed.wrapS = bed.wrapT = THREE.RepeatWrapping; bed.repeat.set(2, LEN / 30);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9.6, LEN), mat("#ffffff", { map: bed, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0.02, -LEN / 2 + 80); ground.receiveShadow = true; scene.add(ground);
+  const sleepers = canvasTex(128, 512, (g, w, h) => { g.clearRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = "#5B4636"; g.fillRect(4, y, w - 8, 18); } });
+  sleepers.wrapS = sleepers.wrapT = THREE.RepeatWrapping; sleepers.repeat.set(1, LEN / 14);
+  for (const x of [-2.2, 2.2]) {
+    const sl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, LEN), mat("#ffffff", { map: sleepers, transparent: true, roughness: 1 })); sl.rotation.x = -Math.PI / 2; sl.position.set(x, 0.05, -LEN / 2 + 80); scene.add(sl);
+    for (const r of [-0.72, 0.72]) scene.add(longBox(0.12, 0.16, x + r, 0.14, mat("#AEB4C2", { metalness: 0.8, roughness: 0.3 })));
+  }
+  for (const sd of [-1, 1]) {
+    scene.add(longBox(10.4, WD.py, sd * 10, WD.py / 2, mat("#6E717C", { roughness: 0.9 })));     // the platform
+    walkway(sd > 0 ? 4.8 : -15.2, sd > 0 ? 15.2 : -4.8, WD.py + 0.01);
+    scene.add(longBox(0.3, 0.02, sd * 5.05, WD.py + 0.03, glow("#FFC53D", 0.5)));                 // the yellow safety line
+  }
+} else if (WORLD === "river") {
+  // the river runs where the road would be; stone banks with a paved promenade on top
+  const waves = canvasTex(256, 1024, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "#14324A"); gr.addColorStop(0.5, "#1C4866"); gr.addColorStop(1, "#14324A"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(255,${200 + hr(k) * 40 | 0},170,${0.06 + hr(k * 5) * 0.16})`; g.fillRect(hr(k * 3) * w, hr(k * 7) * h, 10 + hr(k * 11) * 30, 2); }
+  });
+  waves.wrapS = waves.wrapT = THREE.RepeatWrapping; waves.repeat.set(1, LEN / 40);
+  water = new THREE.Mesh(new THREE.PlaneGeometry(13, LEN), mat("#ffffff", { map: waves, roughness: 0.15, metalness: 0.35, emissive: new THREE.Color("#0E2A3E"), emissiveIntensity: 0.6 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, 0.03, -LEN / 2 + 80); scene.add(water);
+  for (const sd of [-1, 1]) {
+    scene.add(longBox(9.5, WD.py, sd * 11.25, WD.py / 2, mat("#5E5A66", { roughness: 0.95 })));     // stone bank
+    walkway(sd > 0 ? 6.5 : -16, sd > 0 ? 16 : -6.5, WD.py + 0.01);
+    scene.add(longBox(0.25, 0.5, sd * 6.62, WD.py + 0.25, mat("#2E2F3A")));                       // railing kerb
+  }
+} else {
+  // assembly line: a concrete yard with painted lanes and a long conveyor belt the crate rides on
+  const yard = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#3E424C"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 3; for (let k = 0; k <= w; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, h); g.stroke(); g.beginPath(); g.moveTo(0, k); g.lineTo(w, k); g.stroke(); } });
+  yard.wrapS = yard.wrapT = THREE.RepeatWrapping; yard.repeat.set(4, LEN / 16);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, LEN), mat("#ffffff", { map: yard, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.02, -LEN / 2 + 80); floor.receiveShadow = true; scene.add(floor);
+  const strip = canvasTex(64, 512, (g, w, h) => { g.fillStyle = "#1C1F27"; g.fillRect(0, 0, w, h); g.fillStyle = "#2C303A"; for (let y = 0; y < h; y += 24) g.fillRect(0, y, w, 6); });
+  strip.wrapS = strip.wrapT = THREE.RepeatWrapping; strip.repeat.set(1, LEN / 6);
+  belt = new THREE.Mesh(new THREE.PlaneGeometry(2.2, LEN), mat("#ffffff", { map: strip, roughness: 0.7 })); belt.rotation.x = -Math.PI / 2; belt.position.set(-2.2, 0.92, -LEN / 2 + 80); scene.add(belt);
+  scene.add(longBox(2.7, 0.8, -2.2, 0.48, mat("#4A5163", { metalness: 0.4, roughness: 0.5 })));          // the belt's frame
+  for (const x of [-3.62, -0.78]) for (let z = 80; z > ROAD_END - 60; z -= 2) scene.add(at(box(0.14, 0.12, 2, mat(Math.round(z / 2) % 2 ? "#FFC53D" : "#1A1D26")), x, 0.98, z)); // hazard edges
+  for (const sd of [-1, 1]) scene.add(longBox(0.3, 0.02, sd * 6.2, 0.04, glow("#FFC53D", 0.35)));        // painted lane lines
 }
 const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat("#1F2B2A", { roughness: 1 }));
 grass.rotation.x = -Math.PI / 2; grass.position.y = -0.01; grass.receiveShadow = true; scene.add(grass);
 
-// street lamps on the central divider (a pole at the roadside would always cross some building's sign)
-const lampGlow = new THREE.SpriteMaterial({ opacity: 0.55, map: canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,214,160,.9)"); r.addColorStop(0.18, "rgba(255,170,90,.3)"); r.addColorStop(1, "rgba(255,150,80,0)"); g.fillStyle = r; g.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+// lights down the middle (a pole at the roadside would always cross some building's sign): street lamps on the
+// divider, overhead-line masts between the tracks, lit buoys on the river, floodlight masts over the yard
+const lampGlow = new THREE.SpriteMaterial({ opacity: 0.55, map: canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,214,160,.9)"); r.addColorStop(0.18, "rgba(255,170,90,.3)"); r.addColorStop(1, "rgba(255,150,80,0)"); g.fillStyle = r; g.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, color: new THREE.Color(WD.lamp) });
+const lampHead = (x, y, z, k = 2.6) => { scene.add(at(box(0.6, 0.12, 0.3, glow(WD.lamp, 1.4)), x, y + 0.18, z)); const sp = new THREE.Sprite(lampGlow); sp.scale.set(k, k, 1); scene.add(at(sp, x, y, z)); };
+const poleM = mat("#3A3F4D");
+if (WORLD === "rail") for (const x of [-2.2, 2.2]) scene.add(longBox(0.04, 0.04, x, 6.2, mat("#1A1D26")));   // the overhead wires
 for (let z = 60; z > ROAD_END; z -= 16) {
-  scene.add(at(box(0.5, 0.3, 0.5, mat("#8A8F9C")), 0, 0.15, z));
-  scene.add(at(cyl(0.09, 0.12, 7.5, mat("#3A3F4D")), 0, 3.75, z));
-  for (const sd of [-1, 1]) {
-    scene.add(at(box(1.6, 0.12, 0.12, mat("#3A3F4D")), sd * 0.8, 7.45, z));
-    scene.add(at(box(0.6, 0.12, 0.3, glow("#FFD9A0", 1.4)), sd * 1.5, 7.38, z));
-    const sp = new THREE.Sprite(lampGlow); sp.scale.set(2.6, 2.6, 1); scene.add(at(sp, sd * 1.5, 7.2, z));
+  if (WORLD === "street") {
+    scene.add(at(box(0.5, 0.3, 0.5, mat("#8A8F9C")), 0, 0.15, z));
+    scene.add(at(cyl(0.09, 0.12, 7.5, poleM), 0, 3.75, z));
+    for (const sd of [-1, 1]) { scene.add(at(box(1.6, 0.12, 0.12, poleM), sd * 0.8, 7.45, z)); lampHead(sd * 1.5, 7.2, z); }
+  } else if (WORLD === "rail") {
+    scene.add(at(box(0.3, 7, 0.3, poleM), 0, 3.5, z));
+    scene.add(at(box(5.6, 0.18, 0.18, poleM), 0, 6.6, z));
+    for (const sd of [-1, 1]) scene.add(at(box(0.06, 0.4, 0.06, poleM), sd * 2.2, 6.4, z));
+    lampHead(0, 7.3, z, 2.2);
+  } else if (WORLD === "river") {
+    scene.add(at(cyl(0.35, 0.5, 0.9, mat(hr(z) > 0.5 ? "#E5484D" : "#F2F0EA")), 0, 0.45, z));
+    lampHead(0, 1.3, z, 1.8);
+  } else {
+    scene.add(at(box(0.35, 9, 0.35, poleM), 0.4, 4.5, z));
+    for (const sd of [-1, 1]) { scene.add(at(box(1.4, 0.14, 0.14, poleM), 0.4 + sd * 0.7, 8.9, z)); lampHead(0.4 + sd * 1.3, 8.7, z, 3); }
   }
 }
 // city skyline far away, windows lit at random (deterministic)
@@ -195,19 +277,21 @@ const winTex = (seed, base) => canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let y = 8; y < h - 8; y += 14) for (let x = 8; x < w - 8; x += 14) { const r = hr(seed * 97 + x * 13 + y * 7); g.fillStyle = r > 0.62 ? (r > 0.9 ? "#FFE7B0" : "#FFC874") : "rgba(255,255,255,.05)"; g.fillRect(x, y, 8, 9); }
 });
-const SKY_TEX = [0, 1, 2, 3].map((k) => winTex(k + 1, "#141A33"));
+const SKY_TEX = [0, 1, 2, 3].map((k) => winTex(k + 1 + SEED, "#141A33"));
 for (let k = 0; k < 70; k++) {
-  const ang = (k / 70) * Math.PI * 1.2 - Math.PI * 1.1, r = 230 + hr(k) * 80, h = 18 + hr(k * 5) * 60, w = 12 + hr(k * 3) * 22;
+  const ang = (k / 70) * Math.PI * 1.2 - Math.PI * 1.1, r = 230 + hs(k) * 80, h = 18 + hs(k * 5) * 60, w = 12 + hs(k * 3) * 22;
   const tx = SKY_TEX[k % 4].clone(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(Math.max(1, w / 9), Math.max(1, h / 16)); tx.needsUpdate = true; // windows stay window-sized
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: 0x1A2040, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.75, map: tx }));
   b.position.set(Math.cos(ang) * r, h / 2, Math.sin(ang) * r + ROAD_END * 0.45); scene.add(b);
 }
-// trees along the outer edge
+// along the outer edge: trees (in the yard: stacks of shipping containers)
+const CONT = ["#B5453A", "#2F6BFF", "#E0A33A", "#3B7A5A", "#7E8798"];
 for (let z = 50, k = 0; z > ROAD_END; z -= 9, k++) for (const sd of [-1, 1]) {
-  if (hr(k * 11 + sd) < 0.35) continue;
-  const x = sd * (17 + hr(k * 7 + sd) * 8);
-  scene.add(at(cyl(0.25, 0.3, 2.4, mat("#3B2F2A")), x, 1.2, z));
-  const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + hr(k) * 0.8, 1), mat("#1E3A33", { roughness: 1, flatShading: true })); c.castShadow = true; scene.add(at(c, x, 3.6, z));
+  if (hs(k * 11 + sd) < 0.35) continue;
+  const x = sd * (17 + hs(k * 7 + sd) * 8), y0 = WORLD === "river" || WORLD === "rail" ? WD.py : 0;
+  if (WORLD === "factory") { for (let j = 0, n = 1 + Math.floor(hs(k * 3 + sd) * 3); j < n; j++) scene.add(at(box(2.4, 2.5, 6, mat(CONT[Math.floor(hs(k * 5 + j + sd) * 5)], { roughness: 0.7 })), x, 1.25 + j * 2.5, z)); continue; }
+  scene.add(at(cyl(0.25, 0.3, 2.4, mat("#3B2F2A")), x, y0 + 1.2, z));
+  const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + hs(k) * 0.8, 1), mat(WORLD === "river" ? "#2A4A3A" : "#1E3A33", { roughness: 1, flatShading: true })); c.castShadow = true; scene.add(at(c, x, y0 + 3.6, z));
 }
 
 // ---------- buildings: one per stop, with a big lit sign ----------------------------------------
@@ -253,12 +337,12 @@ for (const p of places) {
     const hb = box(7, 4.5, 7, mat("#E3D6C2")); grp.add(at(hb, -face * 1.5, 2.25, -4));
     const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.4, 4), mat("#8A4B3C")); roof.rotation.y = Math.PI / 4; roof.castShadow = true; grp.add(at(roof, -face * 1.5, 5.7, -4));
     for (const z of [-5.5, -2.5]) grp.add(at(box(0.1, 1.2, 1.4, glow("#FFD49A", 1.1)), -face * 1.5 + face * 3.52, 2.4, z));
-    p.H = 9.2; p.signAt = new THREE.Vector3(p.pos.x + face * 4.2, 6.2, p.z + 2); p.mid = new THREE.Vector3(p.pos.x + face * 4.2, 4.5, p.z + 2);
+    p.H = 9.2; p.signAt = new THREE.Vector3(p.pos.x + face * 4.2, WD.py + 6.2, p.z + 2); p.mid = new THREE.Vector3(p.pos.x + face * 4.2, WD.py + 4.5, p.z + 2);
   } else {
-    const H = front === "shop" || front === "queue" ? 6 : 9 + hr(p.z) * 4, W = 9, D = 8;
+    const H = front === "shop" || front === "queue" ? 6 : 9 + hs(p.z) * 4, W = 9, D = 8;
     const body = box(W, H, D, mat("#262D45")); body.position.y = H / 2; grp.add(body);
     // lit windows on the side that faces the road and on the side that faces oncoming traffic
-    const wt = winTex(p.z + 9, "#1B2140"), we = winTex(p.z + 9, "#000");
+    const wt = winTex(p.z + 9 + SEED, "#1B2140"), we = winTex(p.z + 9 + SEED, "#000");
     const fac = new THREE.Mesh(new THREE.PlaneGeometry(D - 0.6, H - 2.2), new THREE.MeshStandardMaterial({ map: wt, emissive: 0xffffff, emissiveMap: we, emissiveIntensity: 0.9 }));
     fac.rotation.y = face * Math.PI / 2; fac.position.set(face * (W / 2 + 0.02), H / 2 + 0.6, 0); grp.add(fac);
     const fac2 = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.6, H - 2.2), fac.material); fac2.position.set(0, H / 2 + 0.6, D / 2 + 0.02); grp.add(fac2);
@@ -273,7 +357,7 @@ for (const p of places) {
     grp.add(at(box(0.2, 2.8, 2.6, glow("#FFE2A8", 0.9)), face * (W / 2 + 0.05), 1.4, 1));
     if (front === "shop" || front === "queue") for (let k = 0; k < 6; k++) { const a = box(1.7, 0.14, 1.2, mat(k % 2 ? PAL.white : c)); a.rotation.z = face * -0.35; grp.add(at(a, face * (W / 2 + 0.75), 3.5, -3 + k * 1.2)); }
     // what it is, on the sidewalk in front
-    const f = new THREE.Group(); f.position.set(face * (W / 2 + 2.6), 0, 0); grp.add(f);
+    const f = new THREE.Group(); f.position.set(face * (WD.bx - WD.prop), 0, 0); grp.add(f);
     if (front === "queue") { p.items = new THREE.Group(); for (let k = 0; k < 7; k++) p.items.add(at(box(0.85, 0.7, 0.85, mat(PAL.yellow, { emissive: new THREE.Color(PAL.yellow), emissiveIntensity: 0.2 })), 0, 0.65, -4.2 + k * 1.3)); f.add(at(box(1.3, 0.3, 9.6, mat("#3A3F4D")), 0, 0.15, 0)); f.add(p.items); }
     if (front === "dc") for (let k = 0; k < 3; k++) { f.add(at(box(1.2, 2.6, 1.2, mat("#1A1F33")), 0, 1.3, -2.6 + k * 1.8)); for (let j = 0; j < 4; j++) { const led = box(0.05, 0.08, 0.8, glow(c, 1.3)); led.material = led.material.clone(); f.add(at(led, -face * 0.62, 0.5 + j * 0.55, -2.6 + k * 1.8)); (p.leds ||= []).push(led); } }
     if (front === "gate") { f.add(at(box(0.8, 1.6, 0.8, mat(PAL.yellow)), 0, 0.8, 0)); p.arm = new THREE.Group(); for (let k = 0; k < 7; k++) p.arm.add(at(box(0.2, 0.2, 0.6, mat(k % 2 ? PAL.white : PAL.red)), 0, 0, -0.3 - k * 0.6)); f.add(at(p.arm, 0, 1.4, 0)); }
@@ -283,29 +367,54 @@ for (const p of places) {
       p.smoke = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshStandardMaterial({ color: 0xDDDDEE, roughness: 1, transparent: true, opacity: 0.5 })); grp.add(m); return m; });
       p.smokeAt = new THREE.Vector3(-2.5, H + 2.4, -2.5);
     }
-    p.H = H; p.signAt = new THREE.Vector3(p.pos.x, H + 1.9, p.z + D / 2 - 0.6); p.mid = new THREE.Vector3(p.pos.x + face * (W / 2), H * 0.45, p.z);
+    p.H = H; p.signAt = new THREE.Vector3(p.pos.x, WD.py + H + 1.9, p.z + D / 2 - 0.6); p.mid = new THREE.Vector3(p.pos.x + face * (W / 2), WD.py + H * 0.45, p.z);
   }
   grp.traverse((m) => { if (m.isMesh && m.material.color) { m.material = m.material.clone(); m.userData.c0 = m.material.color.clone(); m.userData.e0 = m.material.emissiveIntensity || 0; } });
   scene.add(grp); p.grp = grp;
 }
 
-// ---------- the traveller: a small white van with a glowing parcel --------------------------------
-function makeVan(paint = "#F4F3EF") {
-  const v = new THREE.Group();
-  v.add(at(box(1.9, 0.9, 4.2, mat(paint, { roughness: 0.35, metalness: 0.2 })), 0, 0.75, 0));
-  v.add(at(box(1.8, 0.8, 2.4, mat(paint, { roughness: 0.35, metalness: 0.2 })), 0, 1.55, 0.35));
-  v.add(at(box(1.72, 0.62, 0.05, mat("#1B2133", { roughness: 0.1, metalness: 0.6 })), 0, 1.6, -0.87));
-  for (const x of [-0.7, 0.7]) { v.add(at(box(0.4, 0.18, 0.05, glow("#FFF6D8", 3)), x, 0.85, -2.11)); v.add(at(box(0.4, 0.16, 0.05, glow("#FF3B3B", 2)), x, 0.95, 2.11)); }
-  for (const [x, z] of [[-0.95, -1.3], [0.95, -1.3], [-0.95, 1.3], [0.95, 1.3]]) { const w = cyl(0.38, 0.38, 0.3, mat("#11131A")); w.rotation.z = Math.PI / 2; v.add(at(w, x, 0.38, z)); }
+// ---------- the traveller: one per world, always white with one glowing orange piece of cargo ----------
+// street: a small van with a parcel on the roof. rail: a train engine pulling a flat wagon with a glowing container.
+// river: a small boat with a cargo box. assembly line: a glowing crate riding the belt.
+function makeTraveller(paint = "#F4F3EF", cargo = true) {
+  const v = new THREE.Group(), body = (w, h, d) => box(w, h, d, mat(paint, { roughness: 0.35, metalness: 0.2 }));
+  let load = null;
+  if (WORLD === "rail") {
+    v.add(at(body(2.1, 2.3, 5), 0, 1.45, 0));                                                              // the engine
+    v.add(at(box(1.9, 0.8, 0.06, mat("#1B2133", { roughness: 0.1, metalness: 0.6 })), 0, 2.05, -2.52));    // windscreen
+    v.add(at(box(2.2, 0.25, 5.1, glow(ACC, 0.5)), 0, 0.85, 0));                                            // a coloured stripe
+    for (const x of [-0.6, 0.6]) v.add(at(box(0.35, 0.22, 0.05, glow("#FFF6D8", 3)), x, 0.9, -2.53));
+    v.add(at(box(2.1, 0.35, 4.6, mat("#3A3F4D")), 0, 0.5, 5.2));                                           // the flat wagon
+    if (cargo) { load = box(1.9, 1.9, 3.6, glow("#FF8A3D", 0.5)); v.add(at(load, 0, 1.65, 5.2)); }
+    for (const z of [-1.6, 1.6, 3.8, 6.6]) for (const x of [-0.72, 0.72]) { const w = cyl(0.34, 0.34, 0.2, mat("#11131A")); w.rotation.z = Math.PI / 2; v.add(at(w, x, 0.34, z)); }
+  } else if (WORLD === "river") {
+    v.add(at(body(2.3, 0.8, 4.6), 0, 0.45, 0.2));                                                           // hull
+    const bow = body(1.63, 0.8, 1.63); bow.rotation.y = Math.PI / 4; v.add(at(bow, 0, 0.45, -2.1));         // pointed bow
+    v.add(at(box(2.36, 0.16, 4.66, glow(ACC, 0.45)), 0, 0.12, 0.2));                                       // waterline stripe
+    v.add(at(body(1.6, 1.1, 1.6), 0, 1.4, 1.4));                                                            // cabin
+    v.add(at(box(1.5, 0.45, 0.05, mat("#1B2133", { roughness: 0.1, metalness: 0.6 })), 0, 1.6, 0.58));
+    if (cargo) { load = box(1.1, 0.8, 1.1, glow("#FF8A3D", 0.6)); v.add(at(load, 0, 1.25, -0.9)); }
+  } else if (WORLD === "factory") {
+    load = box(1.5, 1.3, 1.5, cargo ? glow("#FF8A3D", 0.55) : mat(paint, { roughness: 0.6 })); v.add(at(load, 0, 0.65, 0));
+    for (const y of [0.3, 1.0]) v.add(at(box(1.56, 0.1, 1.56, mat("#2A2E38")), 0, y, 0));                 // straps
+    if (!cargo) load = null;
+  } else {
+    v.add(at(body(1.9, 0.9, 4.2), 0, 0.75, 0));
+    v.add(at(body(1.8, 0.8, 2.4), 0, 1.55, 0.35));
+    v.add(at(box(1.72, 0.62, 0.05, mat("#1B2133", { roughness: 0.1, metalness: 0.6 })), 0, 1.6, -0.87));
+    for (const x of [-0.7, 0.7]) { v.add(at(box(0.4, 0.18, 0.05, glow("#FFF6D8", 3)), x, 0.85, -2.11)); v.add(at(box(0.4, 0.16, 0.05, glow("#FF3B3B", 2)), x, 0.95, 2.11)); }
+    for (const [x, z] of [[-0.95, -1.3], [0.95, -1.3], [-0.95, 1.3], [0.95, 1.3]]) { const w = cyl(0.38, 0.38, 0.3, mat("#11131A")); w.rotation.z = Math.PI / 2; v.add(at(w, x, 0.38, z)); }
+    if (cargo) { load = box(0.62, 0.5, 0.62, glow("#FF8A3D", 0.6)); v.add(at(load, 0, 2.2, 0.5)); }
+  }
   return v;
 }
-const van = makeVan(); scene.add(van);
+const van = makeTraveller(); scene.add(van);
 van.traverse((m) => { if (m.isMesh && m.material.color && m.material.color.getHexString() === "f4f3ef") { m.material.emissive = new THREE.Color("#ffffff"); m.material.emissiveIntensity = 0.12; } });
-const parcel = box(0.62, 0.5, 0.62, glow("#FF8A3D", 0.6)); van.add(at(parcel, 0, 2.2, 0.5));
-const beam = new THREE.SpotLight(0xFFF1D0, 60, 40, 0.5, 0.6, 1.4); van.add(at(beam, 0, 0.9, -2.2)); beam.target.position.set(0, 0, -14); van.add(beam.target);
+if (WORLD !== "factory") { const beam = new THREE.SpotLight(0xFFF1D0, 60, 40, 0.5, 0.6, 1.4); van.add(at(beam, 0, 0.9, -2.2)); beam.target.position.set(0, 0, -14); van.add(beam.target); }
 $("#trav").textContent = plain(REEL.traveller || (HI ? "ऑर्डर" : "ORDER"));
-// other cars: a few parked, and a queue that shows up when a stop is "busy"
-const queueCars = Array.from({ length: 5 }, (_, k) => { const c = makeVan(["#7E8798", "#4A6FA5", "#C9C3B6", "#8F3B3B", "#3B5B4A"][k]); c.visible = false; scene.add(c); return c; });
+// a "busy" stop: a line of others stuck ahead of the traveller (cars, trains, boats or crates)
+const QCOL = ["#7E8798", "#4A6FA5", "#C9C3B6", "#8F3B3B", "#3B5B4A", "#6B5B8A"];
+const queueCars = Array.from({ length: WD.qN }, (_, k) => { const c = makeTraveller(QCOL[k % QCOL.length], false); c.visible = false; scene.add(c); return c; });
 // tickets flying in from the previous stop while we stay at one
 const tickets = Array.from({ length: 6 }, () => { const m = box(1.1, 0.06, 0.75, mat("#FBFAF6", { emissive: new THREE.Color("#FFFFFF"), emissiveIntensity: 0.25 })); m.castShadow = false; scene.add(m); return m; });
 const sparks = Array.from({ length: 12 }, (_, k) => { const m = box(0.3, 0.3, 0.3, glow(k % 2 ? "#FF8A3D" : ACC, 1.4)); m.castShadow = false; scene.add(m); return m; });
@@ -334,15 +443,17 @@ function vanAt(t) {
 // Framing rules: horizon level (no roll), never look steeply up, the subject fully in frame, the camera
 // stays on one side of the action for a stop (180-degree rule), words area kept clear. Cameras near the van
 // stay on the kerb side of its lane, so the lamps on the central divider never stand in front of the lens.
+// TAIL: the train pulls a wagon behind it, so cameras behind the traveller sit further back on the railway.
+const TAIL = WORLD === "rail" ? 8 : 0;
 const SH = {
-  chase:   (v, p) => [v.clone().add(new THREE.Vector3(-1.1, 4.6, 15)), v.clone().add(new THREE.Vector3(p.side * 2.2, 2.2, -14))],
+  chase:   (v, p) => [v.clone().add(new THREE.Vector3(-1.1, 4.6 + TAIL * 0.25, 15 + TAIL)), v.clone().add(new THREE.Vector3(p.side * 2.2, 2.2, -14))],
   aerial:  (v, p) => [p.mid.clone().add(new THREE.Vector3(-p.side * 22, 24, 26)), p.mid.clone().add(new THREE.Vector3(-p.side * 5, -3, 0))],
   side:    (v, p) => [p.mid.clone().add(new THREE.Vector3(-p.side * 20, -1.5, 16)), p.mid.clone().add(new THREE.Vector3(0, 1.2, 0))],
   front:   (v, p) => [v.clone().add(new THREE.Vector3(-1.2, 2.8, -18)), v.clone().add(new THREE.Vector3(p.side * 3, 2.6, 2))],
   sign:    (v, p) => [p.signAt.clone().add(new THREE.Vector3(-p.side * 4, -2.5, 20)), p.signAt.clone().add(new THREE.Vector3(0, -2.4, 0))],
   wide:    (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 6 + 2, 9, 38)), v.clone().add(new THREE.Vector3(p.side * 4, 3.5, -10))],
   approach:(v, p) => [p.stop.clone().add(new THREE.Vector3(-1.2, 2, -14)), v.clone().add(new THREE.Vector3(0, 1.6, 0))],
-  low:     (v, p) => [v.clone().add(new THREE.Vector3(-1, 1.4, 11)), p.mid.clone().setY(Math.min(p.H * 0.6, 6))],
+  low:     (v, p) => [v.clone().add(new THREE.Vector3(-1, 1.4 + TAIL * 0.1, 11 + TAIL)), p.mid.clone().setY(Math.min(p.H * 0.6, 6))],
 };
 const ORDER = ["side", "aerial", "sign", "front", "wide", "low", "chase"];
 const SIMILAR = { chase: "wide", wide: "chase", low: "side", side: "low" }; // cutting between these reads as a jump cut
@@ -406,9 +517,11 @@ function render(t) {
   if (built !== i) build(i);
   const P = places[vp.to];
   // the van: drives, bobs a little, faces down the road
-  van.position.copy(vp.pos); van.position.y = 0.02 + 0.03 * Math.sin(t * 9) * vp.moving;
-  van.rotation.y = 0;
-  parcel.position.y = 2.2;
+  van.position.copy(vp.pos);
+  van.position.y = WD.travY + (WORLD === "street" ? 0.03 * Math.sin(t * 9) * vp.moving : WORLD === "river" ? 0.08 * Math.sin(t * 1.7) : 0);
+  van.rotation.set(0, 0, WORLD === "river" ? 0.025 * Math.sin(t * 1.3) : 0);
+  if (belt) belt.material.map.offset.y = -van.position.z / 6;            // the belt moves with the crate
+  if (water) water.material.map.offset.y = t * 0.02;                     // the river flows
 
   // camera: the current shot, a slow move inside it; the end pulls up into the sky over the whole road
   const ck = cutAt(t), cut = CUTS[ck], age = t - cut.t;
@@ -440,7 +553,7 @@ function render(t) {
     if (p.arm) p.arm.rotation.x = here && s.kind !== "hook" ? -1.35 * clamp((lt - MOVE * 0.8) / 0.5) : 0;
   });
   // busy: a line of cars stuck behind the van
-  queueCars.forEach((c, j) => { const busy = !isEnd && (s.place && s.place.state) === "busy" && vp.from === vp.to; c.visible = busy; if (busy) { c.position.copy(P.stop).add(new THREE.Vector3(0, 0, -6.5 - j * 5.2)); /* the line the van is stuck behind */ c.position.x += (hr(j) - 0.5) * 0.4; } });
+  queueCars.forEach((c, j) => { const busy = !isEnd && (s.place && s.place.state) === "busy" && vp.from === vp.to; c.visible = busy; if (busy) { c.position.copy(P.stop).add(new THREE.Vector3(0, WD.travY, -WD.qOff - j * WD.qGap)); /* the line it is stuck behind */ if (WORLD === "street") c.position.x += (hr(j) - 0.5) * 0.4; } });
   /* tickets: removed (read as debris)
   {
     const from = vp.to > 0 ? places[vp.to - 1] : null, stay = !isEnd && s.kind !== "hook" && vp.from === vp.to && from, down = (s.place && s.place.state) === "down";
@@ -467,7 +580,7 @@ function render(t) {
   low.style.opacity = isEnd ? 0 : (newText ? inP : 1) * (1 - out);
   low.style.transform = `translateY(${newText ? (1 - easeOut(lt / 0.25)) * 18 : 0}px)`;
   // the van's tag
-  { const ok = project(van.position.clone().add(new THREE.Vector3(0, 3.1, 0.4)))[2]; place(trav, van.position.clone().add(new THREE.Vector3(0, 3.1, 0.4))); trav.style.opacity = !isEnd && ok ? 1 : 0; }
+  { const tag = van.position.clone().add(new THREE.Vector3(0, WD.tagY, WORLD === "rail" ? 5.2 : 0.4)), ok = project(tag)[2]; place(trav, tag); trav.style.opacity = !isEnd && ok ? 1 : 0; }
   // sign chip: pops in over the building, holds ~2 s, leaves
   if (pill.innerHTML) {
     const st = s.kind === "hook" ? 0.8 : Math.max(0.5, (s.vStart || 0) + Math.min(1.4, (s.vDur || s.dur) * 0.25));

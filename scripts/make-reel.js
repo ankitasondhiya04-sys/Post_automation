@@ -5,6 +5,7 @@
 //   npm run reel:make -- --trending --domain fde --focus "AI agents" --lang both   (domains: config/domains.json)
 //   npm run reel:make -- --topic "What is RAG?" --points "Point one; Point two; Point three"
 // Options: --lang en|hi|both (default en)   --format both|reel|carousel (default both)   --wait (until rendered)
+//          --length auto|short|standard|long (default auto: the topic decides, about 30-90 s)
 require("../src/env");
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf("--" + k); return i < 0 ? d : args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : true; };
@@ -22,16 +23,16 @@ async function call(path, body) {
 }
 
 (async () => {
-  const language = opt("lang", "en"), format = opt("format", "both");
+  const language = opt("lang", "en"), format = opt("format", "both"), reel_length = opt("length", "auto");
   let posts;
   if (opt("trending")) {
-    const r = await call("/api/ideas/auto", { language, format, focus: opt("focus", "") === true ? "" : opt("focus", ""), domain: opt("domain", "") === true ? "" : opt("domain", "") });
+    const r = await call("/api/ideas/auto", { language, format, focus: opt("focus", "") === true ? "" : opt("focus", ""), domain: opt("domain", "") === true ? "" : opt("domain", ""), reel_length });
     console.log(`Trending pick: ${r.topic.topic}\n  ${r.topic.why_trending}`);
     posts = r.posts;
   } else {
     const topic = opt("topic"), points = opt("points");
     if (typeof topic !== "string" || typeof points !== "string") throw new Error('Give --trending, or --topic "..." --points "a; b; c"');
-    posts = (await call("/api/ideas", { topic, key_points: points.split(/;|\n/).map((s) => s.trim()).filter(Boolean), language, format })).posts;
+    posts = (await call("/api/ideas", { topic, key_points: points.split(/;|\n/).map((s) => s.trim()).filter(Boolean), language, format, reel_length })).posts;
   }
   console.log(`Making ${posts.length} post(s): ${posts.map((p) => p.id).join(", ")}. Review them at ${BASE}/reels`);
   if (!opt("wait")) return;

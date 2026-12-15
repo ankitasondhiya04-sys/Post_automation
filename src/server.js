@@ -17,7 +17,7 @@ const scheduler = require("./scheduler");
 const calendar = require("./calendar");
 const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
 const { STYLES: REEL_STYLES } = require("./reel");
-const { DEFAULT_REEL_STYLE, scriptFamily } = require("./generator"); // story unless REEL_STYLE says otherwise
+const { DEFAULT_REEL_STYLE, REEL_LENGTHS, scriptFamily } = require("./generator"); // story unless REEL_STYLE says otherwise
 const DEFAULT_THEME = process.env.DEFAULT_THEME || "light"; // look of new posts: light, night, ember or paper
 const trends = require("./trends");
 
@@ -107,6 +107,7 @@ function createFromIdea(b) {
     topic: String(b.topic).trim(), pillar: PILLARS.includes(b.pillar) ? b.pillar : domain?.pillar || "AI Automation",
     format: FORMATS.includes(b.format) ? b.format : "both", language,
     reel_style: REEL_STYLES.includes(b.reel_style) ? b.reel_style : DEFAULT_REEL_STYLE,
+    reel_length: REEL_LENGTHS.includes(b.reel_length) ? b.reel_length : "auto",
     key_points: points, extra_notes: notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
     offer_id: b.offer_id || "none", theme: b.theme || DEFAULT_THEME,
     scheduled_at: b.scheduled_at && !isNaN(Date.parse(b.scheduled_at)) ? new Date(b.scheduled_at).toISOString() : nextSlot(),
@@ -114,13 +115,13 @@ function createFromIdea(b) {
 }
 // Auto mode: take the most timely trending topic you haven't made yet and make it (as a sample, never published unapproved).
 // domain: one from config/domains.json; empty = the enabled domains take turns, one per day.
-async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "", domain = "", reel_style } = {}) {
+async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "", domain = "", reel_style, reel_length } = {}) {
   const d = domains.get(domain) || domains.forDay();
   const { topics } = await trends.trending({ focus, domain: d?.id || "" });
   const made = new Set(db.all().map((p) => p.topic.toLowerCase()));
   const pick = topics.find((t) => !made.has(t.topic.toLowerCase()));
   if (!pick) throw new Error("You've already made every topic in the current trending list. Refresh it for new ones.");
-  const posts = createFromIdea({ ...pick, domain: pick.domain || d?.id, language, format, reel_style });
+  const posts = createFromIdea({ ...pick, domain: pick.domain || d?.id, language, format, reel_style, reel_length });
   posts.forEach((p) => sampleLater(p));
   return { topic: pick, posts };
 }
@@ -172,7 +173,7 @@ async function api(req, res, url) {
   if (url.pathname === "/api/config")
     return json(res, 200, {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
-      pillars: PILLARS, domains: domains.brief(), themes: Object.keys(THEMES), defaultTheme: DEFAULT_THEME, reelStyles: REEL_STYLES, defaultReelStyle: DEFAULT_REEL_STYLE, formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
+      pillars: PILLARS, domains: domains.brief(), themes: Object.keys(THEMES), defaultTheme: DEFAULT_THEME, reelStyles: REEL_STYLES, reelLengths: REEL_LENGTHS, defaultReelStyle: DEFAULT_REEL_STYLE, formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
       instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
@@ -220,6 +221,7 @@ async function api(req, res, url) {
       id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
       topic: b.topic.trim(), pillar: b.pillar || PILLARS[0], format: FORMATS.includes(b.format) ? b.format : "reel", language,
       reel_style: REEL_STYLES.includes(b.reel_style) ? b.reel_style : DEFAULT_REEL_STYLE,
+      reel_length: REEL_LENGTHS.includes(b.reel_length) ? b.reel_length : "auto",
       key_points: b.key_points, extra_notes: b.extra_notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
       offer_id: b.offer_id || "none", theme: b.theme || DEFAULT_THEME, scheduled_at: new Date(b.scheduled_at).toISOString(),
     }));
@@ -245,8 +247,11 @@ async function api(req, res, url) {
     if (LANGUAGES.includes(b.language) && b.language !== (post.language || "en")) fields.language = b.language;
     const oldStyle = post.reel_style || DEFAULT_REEL_STYLE;
     if (REEL_STYLES.includes(b.reel_style) && b.reel_style !== oldStyle) fields.reel_style = b.reel_style;
-    // story, explainer and cinematic scripts are written differently: switching between those families rewrites the script
-    const rewrite = fields.language || (fields.reel_style && scriptFamily(fields.reel_style) !== scriptFamily(oldStyle));
+    if (REEL_LENGTHS.includes(b.reel_length) && b.reel_length !== (post.reel_length || "auto")) fields.reel_length = b.reel_length;
+    // story, explainer and cinematic scripts are written differently: switching between those families rewrites the script.
+    // A new length rewrites story + explainer scripts too (the cinematic one has a fixed length).
+    const rewrite = fields.language || (fields.reel_style && scriptFamily(fields.reel_style) !== scriptFamily(oldStyle))
+      || (fields.reel_length && scriptFamily(fields.reel_style || oldStyle) !== "cinematic");
     if (b.scheduled_at) fields.scheduled_at = new Date(b.scheduled_at).toISOString();
     let p = db.update(id, { ...fields, status: post.status === "approved" ? "ready" : post.status }); // any edit needs re-approval
     if (rewrite) { // the draft is written in the old language / for the old kind of Reel: write it again

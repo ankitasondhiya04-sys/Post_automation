@@ -32,6 +32,8 @@ try { db.exec("ALTER TABLE posts ADD COLUMN insights_json TEXT"); } catch {}
 try { db.exec("ALTER TABLE posts ADD COLUMN language TEXT DEFAULT 'en'"); } catch {}
 // Added later: how the Reel is animated (explainer | cinematic | minimal | film); empty = the app's default.
 try { db.exec("ALTER TABLE posts ADD COLUMN reel_style TEXT"); } catch {}
+// Added later: how long the Reel is (auto | short | standard | long); empty = auto (the topic decides).
+try { db.exec("ALTER TABLE posts ADD COLUMN reel_length TEXT"); } catch {}
 
 const parse = (row) =>
   row && {
@@ -48,9 +50,9 @@ module.exports = {
   get: (id) => parse(db.prepare("SELECT * FROM posts WHERE id = ?").get(id)),
   insert(p) {
     db.prepare(
-      `INSERT INTO posts (id, topic, pillar, format, language, reel_style, key_points, extra_notes, platforms, offer_id, theme, scheduled_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(p.id, p.topic, p.pillar, p.format, p.language || "en", p.reel_style || null, p.key_points, p.extra_notes || "", p.platforms.join(","), p.offer_id, p.theme, p.scheduled_at);
+      `INSERT INTO posts (id, topic, pillar, format, language, reel_style, reel_length, key_points, extra_notes, platforms, offer_id, theme, scheduled_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).run(p.id, p.topic, p.pillar, p.format, p.language || "en", p.reel_style || null, p.reel_length || "auto", p.key_points, p.extra_notes || "", p.platforms.join(","), p.offer_id, p.theme, p.scheduled_at);
     return this.get(p.id);
   },
   update(id, fields) {
