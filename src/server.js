@@ -334,6 +334,13 @@ http
       json(res, 500, { error: e.message });
     }
   })
+  .on("error", (e) => {
+    if (e.code !== "EADDRINUSE") throw e;
+    console.error(`\nPort ${PORT} is already in use: the Studio (or another app) is probably still running in another window.`);
+    console.error(`Close that window, or stop it (Windows PowerShell: Get-NetTCPConnection -LocalPort ${PORT} -State Listen, then Stop-Process -Id <OwningProcess>),`);
+    console.error(`or start on another port: set PORT=3001 in .env.\n`);
+    process.exit(1);
+  })
   .listen(PORT, () => {
     console.log(`datawithanki Studio on http://localhost:${PORT}  (public: ${PUBLIC_URL})`);
     console.log(`Reel Studio:  http://localhost:${PORT}/reels`);

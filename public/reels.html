@@ -149,6 +149,7 @@ async function api(path, opts = {}) {
 
 async function init() {
   CFG = await api("/api/config");
+  CFG.domains ||= []; // an older server has no domains: still show the page
   $("pillar").innerHTML = CFG.pillars.map((p) => `<option ${p === "AI Automation" ? "selected" : ""}>${esc(p)}</option>`).join("");
   const b = [
     CFG.dryRun ? `<span class="badge warn">DRY RUN</span>` : `<span class="badge on">LIVE</span>`,
