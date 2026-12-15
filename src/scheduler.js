@@ -3,6 +3,14 @@ const db = require("./db");
 const ig = require("./publishers/instagram");
 const li = require("./publishers/linkedin");
 
+// Public links are built from PUBLIC_BASE_URL at publish time, not when the post was rendered: on a laptop the
+// public address (a tunnel) changes from day to day, and a link saved earlier would point to a dead address.
+const publicUrl = (u) => {
+  const base = (process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, "");
+  const at = String(u || "").indexOf("/out/");
+  return at < 0 ? u : base + String(u).slice(at);
+};
+
 async function publishPost(post) {
   db.update(post.id, { status: "publishing", error: null });
   const d = post.draft, r = post.render;
@@ -14,13 +22,13 @@ async function publishPost(post) {
     try {
       if (r.reel?.status !== "ready") throw new Error("Reel not rendered");
       const caption = `${d.ig_caption}\n\n${(d.ig_hashtags || []).join(" ")}`.slice(0, 2200);
-      result.instagram_reel = await ig.publishReel({ videoUrl: r.reel.video_url, coverUrl: r.reel.cover_url, caption });
+      result.instagram_reel = await ig.publishReel({ videoUrl: publicUrl(r.reel.video_url), coverUrl: publicUrl(r.reel.cover_url), caption });
     } catch (e) { errors.push("Reel: " + e.message); }
   }
   if (post.platforms.includes("instagram") && carousel && !result.instagram) {
     try {
       const caption = `${d.ig_caption}\n\n${(d.ig_hashtags || []).join(" ")}`.slice(0, 2200);
-      result.instagram = await ig.publishCarousel({ jpgUrls: r.jpg_urls, caption });
+      result.instagram = await ig.publishCarousel({ jpgUrls: (r.jpg_urls || []).map(publicUrl), caption });
     } catch (e) { errors.push(e.message); }
   }
   if (post.platforms.includes("linkedin") && !result.linkedin) {
