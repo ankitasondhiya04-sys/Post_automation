@@ -223,16 +223,49 @@ function demoExplainer(post, points) {
 }
 
 // offline story script: the key points become the stops of one simple journey (a request through a system)
+// The no-API-key story script. It still follows config/reel-style.md: an everyday opening (not a question),
+// one stop per key point with a real place name, words that never stop mid-phrase, and a comment question.
+const STOP_WORDS = new Set("a an the of to in on at for from by with and or but is are was be it its this that every each your our their as so if then than into".split(" "));
+const PLACE_HINTS = [
+  [/cache|cach/i, "cache", "Cache"], [/queue|line|wait/i, "queue", "Queue"], [/database|\bdb\b|table|sql|row/i, "database", "Database"],
+  [/server|api|backend|request/i, "server", "Server"], [/model|llm|\bai\b|embedding|vector/i, "brain", "AI model"], [/agent|tool/i, "robot", "Agent"],
+  [/bank|pay|money/i, "bank", "Bank"], [/kitchen|cook|order/i, "kitchen", "Kitchen"], [/document|doc|file|chunk/i, "doc", "Documents"],
+  [/secur|auth|permission|login/i, "shield", "Security"], [/dashboard|report|metric|chart/i, "chart", "Dashboard"], [/cloud/i, "cloud", "Cloud"],
+  [/customer|user|people|team/i, "person", "Customer"], [/limit|block|gate|balanc/i, "gate", "Gate"],
+];
+const FALLBACK_STOPS = [["shop", "Office"], ["laptop", "Workdesk"], ["chart", "Results"], ["warehouse", "Store room"], ["cloud", "Cloud"], ["globe", "Outside world"]];
 function demoStory(post, points) {
-  const pts = points.slice(0, 6);
-  const KINDS = ["phone", "gate", "queue", "server", "database", "brain"];
-  const short = (p) => p.replace(/[.:;,]+$/, "").split(/\s+/).slice(0, 5).join(" ");
+  const pts = points.slice(0, 5);
+  // the key point itself is the headline (never cut mid-phrase), with the place's word as the yellow accent;
+  // only a very long point is shortened, at a clause break or else to 13 words ending on a real word
+  const headline = (p, label) => {
+    let t = p.replace(/[.:;!?]+$/, "").replace(/\s*\([^)]*\)/g, "").trim();
+    let w = t.split(/\s+/);
+    if (w.length > 13) {
+      const clause = t.split(/[,:;]| - /)[0].trim().split(/\s+/);
+      w = clause.length >= 3 && clause.length <= 13 ? clause : w.slice(0, 13);
+      while (w.length > 3 && STOP_WORDS.has(w.at(-1).toLowerCase().replace(/[^a-z]/g, ""))) w.pop();
+    }
+    const key = (label || "").toLowerCase().split(" ").at(-1);
+    let k = w.findIndex((x) => key && x.toLowerCase().replace(/[^a-z]/g, "").startsWith(key.slice(0, 5)));
+    if (k < 0) k = w.length - 1;
+    return w.map((x, i) => (i === k ? `*${x.replace(/[,]+$/, "")}*` : x)).join(" ");
+  };
+  const used = new Set();
+  const stops = pts.map((p, i) => {
+    // a new stop for each point: the first place it names that the journey hasn't visited yet
+    const hit = PLACE_HINTS.find(([re, kind]) => re.test(p) && !used.has(kind));
+    const [kind, label] = hit ? hit.slice(1) : FALLBACK_STOPS.find(([k]) => !used.has(k)) || FALLBACK_STOPS[i % FALLBACK_STOPS.length];
+    used.add(kind);
+    return { kind, label, state: "" };
+  });
+  const first = stops[0] || { kind: "server", label: "Server", state: "" };
   return {
-    hook: `${post.topic}`.split(/\s+/).slice(0, 5).join(" "), hook_narration: `[curious] You use ${post.topic} every day. But what actually happens behind the screen?`,
+    hook: "Behind the *screen*", hook_narration: `You tap, and it just works. [pause] Here's what really happens behind the screen.`,
     series: "DATA STORIES", traveller: "REQUEST", hook_big: "",
     scenes: [
-      ...pts.map((p, i) => ({ headline: short(p), narration: p, place: { kind: KINDS[i % KINDS.length], label: short(p).split(" ").slice(0, 2).join(" ") }, zone: `STEP ${i + 1}`, chapter: i ? "HOW" : "WHY", lines: [], visual: "none", big: "" })),
-      { headline: "The whole *journey*", narration: "That's the whole journey. Which stop surprised you? Tell me in the comments.", place: { kind: KINDS[(pts.length - 1) % KINDS.length], label: short(pts.at(-1) || post.topic).split(" ").slice(0, 2).join(" ") }, zone: "RECAP", chapter: "RECAP", lines: [], visual: "none", big: "" },
+      ...pts.map((p, i) => ({ headline: headline(p, stops[i].label), narration: p, place: stops[i], zone: "", chapter: "", lines: [], visual: "none", big: i === 0 ? "WAIT, WHAT?" : "" })),
+      { headline: "Which stop *surprised* you?", narration: "That's the whole journey. Which stop surprised you? Tell me in the comments.", place: stops.at(-1) || first, zone: "", chapter: "", lines: [], visual: "none", big: "" },
     ],
   };
 }

@@ -28,6 +28,7 @@
   #low .h { font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:118px; line-height:.98; letter-spacing:-.035em; text-transform:uppercase;
     text-shadow:0 6px 0 rgba(0,0,0,.28), 0 20px 60px rgba(0,0,0,.55); }
   #low .h.long { font-size:92px; }
+  #low .h.longer { font-size:72px; line-height:1.02; }   /* a full sentence (e.g. a key point): smaller, never cut */
   #low .s { font-size:36px; font-weight:600; color:var(--muted); margin-top:14px; text-shadow:0 4px 20px rgba(0,0,0,.6); }
   .acc { color:var(--hot); }
   /* black sign chips standing in the world ("WAIT...", "WHAT IF?") */
@@ -331,16 +332,17 @@ function vanAt(t) {
 // ---------- shots: a new one on every spoken phrase (~every 2-3 s) ---------------------------------
 // Each shot is a camera spot + a look-at spot, relative to the van (V), the stop's building (B) and its sign (S).
 // Framing rules: horizon level (no roll), never look steeply up, the subject fully in frame, the camera
-// stays on one side of the action for a stop (180-degree rule), words area kept clear.
+// stays on one side of the action for a stop (180-degree rule), words area kept clear. Cameras near the van
+// stay on the kerb side of its lane, so the lamps on the central divider never stand in front of the lens.
 const SH = {
-  chase:   (v, p) => [v.clone().add(new THREE.Vector3(1.4, 4.6, 15)), v.clone().add(new THREE.Vector3(p.side * 2.2, 2.2, -14))],
+  chase:   (v, p) => [v.clone().add(new THREE.Vector3(-1.1, 4.6, 15)), v.clone().add(new THREE.Vector3(p.side * 2.2, 2.2, -14))],
   aerial:  (v, p) => [p.mid.clone().add(new THREE.Vector3(-p.side * 22, 24, 26)), p.mid.clone().add(new THREE.Vector3(-p.side * 5, -3, 0))],
   side:    (v, p) => [p.mid.clone().add(new THREE.Vector3(-p.side * 20, -1.5, 16)), p.mid.clone().add(new THREE.Vector3(0, 1.2, 0))],
-  front:   (v, p) => [v.clone().add(new THREE.Vector3(1.6, 2.8, -18)), v.clone().add(new THREE.Vector3(p.side * 3, 2.6, 2))],
+  front:   (v, p) => [v.clone().add(new THREE.Vector3(-1.2, 2.8, -18)), v.clone().add(new THREE.Vector3(p.side * 3, 2.6, 2))],
   sign:    (v, p) => [p.signAt.clone().add(new THREE.Vector3(-p.side * 4, -2.5, 20)), p.signAt.clone().add(new THREE.Vector3(0, -2.4, 0))],
   wide:    (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 6 + 2, 9, 38)), v.clone().add(new THREE.Vector3(p.side * 4, 3.5, -10))],
-  approach:(v, p) => [p.stop.clone().add(new THREE.Vector3(2.4, 2, -14)), v.clone().add(new THREE.Vector3(0, 1.6, 0))],
-  low:     (v, p) => [v.clone().add(new THREE.Vector3(2, 1.4, 11)), p.mid.clone().setY(Math.min(p.H * 0.6, 6))],
+  approach:(v, p) => [p.stop.clone().add(new THREE.Vector3(-1.2, 2, -14)), v.clone().add(new THREE.Vector3(0, 1.6, 0))],
+  low:     (v, p) => [v.clone().add(new THREE.Vector3(-1, 1.4, 11)), p.mid.clone().setY(Math.min(p.H * 0.6, 6))],
 };
 const ORDER = ["side", "aerial", "sign", "front", "wide", "low", "chase"];
 const SIMILAR = { chase: "wide", wide: "chase", low: "side", side: "low" }; // cutting between these reads as a jump cut
@@ -370,7 +372,8 @@ function build(i) {
   // lower third: the term when one is named, otherwise the headline
   low.querySelector(".k").textContent = isEnd ? "" : s.term ? (HI ? "इसे कहते हैं" : "This is called") : "";
   const h = low.querySelector(".h"); h.innerHTML = isEnd ? "" : s.term ? `<span class="acc">${esc(plain(s.term))}</span>` : accent(s.headline || "");
-  h.className = "h" + (plain(s.term || s.headline || "").length > 16 ? " long" : "");
+  const hl = plain(s.term || s.headline || "").length;
+  h.className = "h" + (hl > 38 ? " longer" : hl > 16 ? " long" : "");
   low.querySelector(".s").textContent = s.term ? plain(s.headline || "") : "";
   // black sign chip
   const big = s.big || (s.beat === "big" ? plain(s.headline) : "");
