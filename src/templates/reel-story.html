@@ -226,7 +226,9 @@ function build(i) {
   kick.innerHTML = s.kind === "point" ? `<i></i>${String((s._pi ?? 0) + 1).padStart(2, "0")} · ${esc(zone.toUpperCase())}` : "";
   // info card: a term ("THIS IS CALLED ...") and/or 1-2 short lines
   const lines = (s.lines || []).slice(0, 2).map(plain);
-  const showCard = !isCta && s.kind !== "hook" && (s.term || lines.length) && !["checklist", "versus", "code"].includes(s.beat);
+  const stampy = !!(s.big || s.beat === "big");
+  // a stamp word and a small card fight for the same space: the stamp wins unless the card names a term
+  const showCard = !isCta && s.kind !== "hook" && (s.term || (lines.length && !stampy)) && !["checklist", "versus", "code"].includes(s.beat);
   card.style.display = showCard ? "block" : "none";
   if (showCard) {
     card.style.setProperty("--c", c);
