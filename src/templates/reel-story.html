@@ -178,14 +178,16 @@ for (const sd of [-1, 1]) {
 const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat("#1F2B2A", { roughness: 1 }));
 grass.rotation.x = -Math.PI / 2; grass.position.y = -0.01; grass.receiveShadow = true; scene.add(grass);
 
-// street lamps with a warm glow, both sides
+// street lamps on the central divider (a pole at the roadside would always cross some building's sign)
 const lampGlow = new THREE.SpriteMaterial({ opacity: 0.55, map: canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,214,160,.9)"); r.addColorStop(0.18, "rgba(255,170,90,.3)"); r.addColorStop(1, "rgba(255,150,80,0)"); g.fillStyle = r; g.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
-for (let z = 60, k = 0; z > ROAD_END; z -= 16, k++) for (const sd of [-1, 1]) {
-  const x = sd * 5.4;
-  scene.add(at(cyl(0.09, 0.12, 7.5, mat("#3A3F4D")), x, 3.75, z));
-  scene.add(at(box(1.6, 0.12, 0.12, mat("#3A3F4D")), x - sd * 0.8, 7.45, z));
-  scene.add(at(box(0.6, 0.12, 0.3, glow("#FFD9A0", 1.4)), x - sd * 1.5, 7.38, z));
-  const sp = new THREE.Sprite(lampGlow); sp.scale.set(2.6, 2.6, 1); scene.add(at(sp, x - sd * 1.5, 7.2, z));
+for (let z = 60; z > ROAD_END; z -= 16) {
+  scene.add(at(box(0.5, 0.3, 0.5, mat("#8A8F9C")), 0, 0.15, z));
+  scene.add(at(cyl(0.09, 0.12, 7.5, mat("#3A3F4D")), 0, 3.75, z));
+  for (const sd of [-1, 1]) {
+    scene.add(at(box(1.6, 0.12, 0.12, mat("#3A3F4D")), sd * 0.8, 7.45, z));
+    scene.add(at(box(0.6, 0.12, 0.3, glow("#FFD9A0", 1.4)), sd * 1.5, 7.38, z));
+    const sp = new THREE.Sprite(lampGlow); sp.scale.set(2.6, 2.6, 1); scene.add(at(sp, sd * 1.5, 7.2, z));
+  }
 }
 // city skyline far away, windows lit at random (deterministic)
 const winTex = (seed, base) => canvasTex(128, 256, (g, w, h) => {
@@ -435,7 +437,7 @@ function render(t) {
     if (p.arm) p.arm.rotation.x = here && s.kind !== "hook" ? -1.35 * clamp((lt - MOVE * 0.8) / 0.5) : 0;
   });
   // busy: a line of cars stuck behind the van
-  queueCars.forEach((c, j) => { const busy = !isEnd && (s.place && s.place.state) === "busy" && vp.from === vp.to; c.visible = busy; if (busy) { c.position.copy(P.stop).add(new THREE.Vector3(0, 0, -6.5 - j * 5.2)); // the line the van is stuck behind c.position.x += (hr(j) - 0.5) * 0.4; } });
+  queueCars.forEach((c, j) => { const busy = !isEnd && (s.place && s.place.state) === "busy" && vp.from === vp.to; c.visible = busy; if (busy) { c.position.copy(P.stop).add(new THREE.Vector3(0, 0, -6.5 - j * 5.2)); /* the line the van is stuck behind */ c.position.x += (hr(j) - 0.5) * 0.4; } });
   /* tickets: removed (read as debris)
   {
     const from = vp.to > 0 ? places[vp.to - 1] : null, stay = !isEnd && s.kind !== "hook" && vp.from === vp.to && from, down = (s.place && s.place.state) === "down";
