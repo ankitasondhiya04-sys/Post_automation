@@ -80,13 +80,25 @@ async function split(vo, narrations, lang) {
   const pcm = await toPcm(vo.file, 0, { keepTiming: true });
   const total = pcm.length / 2 / RATE;
   const starts = boundaries(words, narrations);
-  const PAD = 0.06;
+  // One continuous take: cut each scene change in the middle of the natural pause between the two scenes,
+  // so played back to back the clips give the take as it was spoken (breaths and pauses kept, nothing added).
+  // a scene ends where the next spoken scene starts (an empty scene in between has start = words.length)
+  const groups = narrations.map((_, i) => words.slice(starts[i], Math.min(words.length, ...starts.slice(i + 1))));
+  const spoken = groups.map((ws, i) => (ws.length ? i : -1)).filter((i) => i >= 0);
+  const LEAD = 0.15, TAIL = 0.5;
+  const cut = {};
+  spoken.forEach((i, k) => {
+    const ws = groups[i], prev = groups[spoken[k - 1]], next = groups[spoken[k + 1]];
+    const a = prev ? (prev[prev.length - 1].end + ws[0].start) / 2 : Math.max(0, ws[0].start - LEAD);
+    const b = next ? (ws[ws.length - 1].end + next[0].start) / 2 : Math.min(total, ws[ws.length - 1].end + TAIL);
+    cut[i] = [a, b];
+  });
   const clips = narrations.map((_, i) => {
-    const ws = words.slice(starts[i], i + 1 < starts.length ? starts[i + 1] : words.length);
+    const ws = groups[i];
     if (!ws.length) return { pcm: null, seconds: 0, phrases: [] };
-    const a = Math.max(0, ws[0].start - PAD), b = Math.min(total, ws[ws.length - 1].end + PAD);
+    const [a, b] = cut[i];
     const slice = pcm.subarray(Math.floor(a * RATE) * 2, Math.floor(b * RATE) * 2);
-    return scriptText({ pcm: Buffer.from(slice), seconds: slice.length / 2 / RATE, phrases: phrasesOf(ws, a), text: ws.map((w) => w.w).join(" ") }, narrations[i]);
+    return scriptText({ pcm: Buffer.from(slice), seconds: slice.length / 2 / RATE, phrases: phrasesOf(ws, a), text: ws.map((w) => w.w).join(" "), continuous: true }, narrations[i]);
   });
   return { provider: "recording", clips, words };
 }

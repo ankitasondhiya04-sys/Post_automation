@@ -12,8 +12,11 @@ const RATE = voice.RATE;
 
 // Styles: cinematic / minimal = 2D motion graphics (reel.html); film = 3D sets with a moving camera (reel-film.html, three.js)
 // explainer = an interactive diagram that builds step by step, with chapter labels and karaoke captions (reel-explainer.html)
-const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html"), explainer: path.join(__dirname, "templates", "reel-explainer.html") };
-const STYLES = ["explainer", "cinematic", "minimal", "film"];
+// story = one everyday journey through a small isometric 3D world (reel-story.html, three.js; rules in config/reel-style.md)
+const TEMPLATES = { flat: path.join(__dirname, "templates", "reel.html"), film: path.join(__dirname, "templates", "reel-film.html"), explainer: path.join(__dirname, "templates", "reel-explainer.html"), story: path.join(__dirname, "templates", "reel-story.html") };
+const STYLES = ["story", "explainer", "cinematic", "minimal", "film"];
+const USES_3D = (style) => style === "film" || style === "story";
+const maxScenes = (style) => (style === "story" ? 9 : 8); // one topic per Reel keeps it short
 const fpsFor = (style) => Number(process.env.REEL_FPS || (style === "film" ? 24 : 30)); // film = 24fps, like cinema
 const THREE_DIR = path.dirname(require.resolve("three"));
 // Background music: put a royalty-free track you have the rights to at config/reel-music.mp3 (or set REEL_MUSIC).
@@ -50,20 +53,25 @@ function reelScript(deck) {
   const fallbackCta = hi
     ? (cta.keyword ? `[softly] नीचे ${cta.keyword} कमेंट करो, मैं आपको भेज दूँगी। और ऐसी ही बातों के लिए फ़ॉलो कर लो।` : "[softly] इसे सेव कर लो, और फ़ॉलो कर लो।")
     : (cta.keyword ? `Comment ${cta.keyword}, and I'll send you ${ctaOffer}. Follow for more.` : "Save this, and follow for more.");
+  const style = [deck.reel_style, reel.style, process.env.REEL_STYLE].find((x) => STYLES.includes(x))
+    || (reel.scenes.some((sc) => sc.place) ? "story" : reel.scenes.some((sc) => sc.beat) ? "explainer" : "cinematic");
+  const scenes = reel.scenes.slice(0, maxScenes(style));
   return {
-    style: [deck.reel_style, reel.style, process.env.REEL_STYLE].find((x) => STYLES.includes(x)) || (reel.scenes.some((sc) => sc.beat) ? "explainer" : "cinematic"),
+    style,
     // explainer only: series name, the steps of the diagram that light up, the hook's label + chapter
     series: reel.series || "", steps: reel.steps || [], hook_label: reel.hook_label || "", hook_chapter: reel.hook_chapter || "",
     // what the voice says, per scene: hook, each scene, CTA (Claude writes these; fallbacks read the on-screen text)
     narration: [
       reel.hook_narration || plain(reel.hook),
-      ...reel.scenes.slice(0, 8).map((sc) => sc.narration || [plain(sc.headline), ...(sc.lines || []).map(plain)].join(". ")),
+      ...scenes.map((sc) => sc.narration || [plain(sc.headline), ...(sc.lines || []).map(plain)].join(". ")),
       // with a recorded voice-over the CTA is silent unless the recording says it
       reel.cta_narration || (deck.voiceover ? "" : fallbackCta),
     ],
     hook: reel.hook,
     kicker: cover.kicker || "",
-    scenes: reel.scenes.slice(0, 8),
+    scenes,
+    // story only: the thing that travels (the order, the request, the car) and the hook's stamp word
+    traveller: reel.traveller || "", hook_big: reel.hook_big || "",
     cta: {
       headline: ctaHead || (hi ? "काम का *लगा*?" : "Found this *useful*?"), keyword: cta.keyword || "", offer: cta.offer || cta.note || "",
       pill: cta.keyword ? (hi ? `${cta.keyword} कमेंट करो` : `Comment ${cta.keyword}`) : "",
@@ -189,16 +197,19 @@ async function renderReel(deck, outDir, browser) {
     const lang = deck.language === "hi" ? "hi" : "en";
     // a recorded voice-over (yours, or an ElevenLabs file) is cut to the scenes; otherwise text-to-speech
     const spoken = deck.voiceover ? await require("./voiceover").split(deck.voiceover, script.narration, lang) : await voice.speakAll(script.narration, { lang });
+    // Clips cut from one continuous take ("continuous") already hold the natural pauses between scenes,
+    // so they play back to back; only separately spoken clips get a little air around them.
     const LEAD = 0.25, TAIL = 0.45;
     const timing = spoken.clips.map((c, i) => {
       if (!c.seconds) return { narration: voice.spokenText(script.narration[i]) };
+      if (c.continuous) return { dur: c.seconds + (i === spoken.clips.length - 1 ? 1.2 : 0), vStart: 0, vDur: c.seconds, narration: c.text || voice.spokenText(script.narration[i]), phrases: c.phrases };
       const dur = Math.max(i === 0 ? 2.2 : 2.6, LEAD + c.seconds + TAIL);
       // phrases: when each spoken phrase starts/ends, so captions follow the voice (pauses included)
       return { dur, vStart: LEAD, vDur: c.seconds, narration: c.text || voice.spokenText(script.narration[i]), phrases: c.phrases };
     });
     const html = buildHtml(deck, timing);
     const FPS = fpsFor(script.style);
-    if (script.style === "film") {
+    if (USES_3D(script.style)) {
       // serve the page + three.js from a local-only address (nothing leaves the machine), then wait for the 3D scene
       await page.route("http://reel.local/**", (route) => {
         const name = new URL(route.request().url()).pathname.slice(1);
@@ -248,7 +259,7 @@ async function renderReel(deck, outDir, browser) {
   }
 }
 
-module.exports = { renderReel, reelScript, buildHtml, STYLES };
+module.exports = { renderReel, reelScript, buildHtml, STYLES, maxScenes };
 
 if (require.main === module) {
   const [, , input, out = "./out"] = process.argv;

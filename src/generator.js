@@ -11,12 +11,16 @@ const EFFORT = process.env.ANTHROPIC_EFFORT || "high"; // low | medium | high | 
 // Tried in order when the main model keeps failing (rate limit, overload, outage).
 const FALLBACK_MODELS = (process.env.ANTHROPIC_FALLBACK_MODELS ?? "claude-sonnet-5-5").split(",").map((m) => m.trim()).filter(Boolean);
 const { withFallback } = require("./llm");
-const DEFAULT_REEL_STYLE = process.env.REEL_STYLE || "explainer";
+const DEFAULT_REEL_STYLE = process.env.REEL_STYLE || "story";
+// each family of Reel styles needs its own kind of script; switching family rewrites the script
+const scriptFamily = (style) => (style === "story" || style === "explainer" ? style : "cinematic");
 
 const VISUALS = ["pipeline", "network", "table", "chart", "terminal", "layers", "compare", "corrupt", "lineage", "checks", "none"];
 // "explainer" Reels: an interactive diagram per scene (templates/reel-explainer.html)
 const BEATS = ["overload", "split", "embed", "search", "flow", "acronym", "versus", "metric", "checklist", "big", "code"];
 const CHAPTERS = ["QUESTION", "PROBLEM", "WHY", "SOLUTION", "HOW", "EXAMPLE", "RECAP"];
+// "story" Reels: the places of the little 3D world (templates/reel-story.html)
+const PLACES = ["person", "phone", "laptop", "shop", "kitchen", "bank", "server", "database", "gate", "barrier", "globe", "queue", "brain", "doc", "shield", "cloud", "chart", "robot", "warehouse", "cache", "car"];
 const str = { type: "string" };
 // Structured output: the API guarantees the reply matches this schema, so it always parses.
 const DRAFT_SCHEMA = {
@@ -38,6 +42,7 @@ const DRAFT_SCHEMA = {
         hook: str,
         hook_narration: str,
         hook_label: str, series: str, steps: { type: "array", items: str }, // explainer style only
+        traveller: str, hook_big: str, // story style only
         cta_narration: str,
         scenes: {
           type: "array",
@@ -47,6 +52,9 @@ const DRAFT_SCHEMA = {
               headline: str, narration: str, lines: { type: "array", items: str }, code: str, visual: { type: "string", enum: VISUALS }, labels: { type: "array", items: str },
               // explainer style only
               chapter: { type: "string", enum: CHAPTERS }, beat: { type: "string", enum: BEATS }, term: str, step: { type: "integer" }, target: str, figures: { type: "array", items: str },
+              // story style only
+              place: { type: "object", additionalProperties: false, required: ["kind", "label"], properties: { kind: { type: "string", enum: PLACES }, label: str } },
+              zone: str, big: str,
             },
           },
         },
@@ -108,6 +116,31 @@ Rules for reel (these replace the cinematic rules above where they differ):
 - term: on the scene where a concept is first explained, the concept's name, shown as "THIS IS CALLED <term>" (e.g. "Chunks", "Embeddings", "Semantic search"). Explain the idea first, then name it. Max 3 terms per Reel.
 - labels, lines and headline are short and readable on a phone; the narration carries the explanation. visual: use "none".`;
 
+// The "story" Reel: one everyday journey through a small 3D world. The rules live in config/reel-style.md.
+const REEL_STYLE_GUIDE = fs.readFileSync(path.join(__dirname, "..", "config", "reel-style.md"), "utf8");
+const STORY = `REEL STYLE: STORY (one everyday journey). Follow this style guide for the Reel (it replaces the cinematic rules above where they differ):
+
+${REEL_STYLE_GUIDE}
+
+How to fill reel for this style:
+- Pick ONE everyday journey that fits the key points (restaurant order, toll plaza, courier parcel, clinic visit, library, bank queue...) and ONE traveller that moves through it.
+- traveller: 1 word in caps for the moving thing, e.g. "ORDER", "CAR", "PARCEL", "QUERY", "REQUEST" (Hindi: Devanagari or the English word).
+- hook: max 6 words on screen, the everyday moment, with one *accent* word, e.g. "Order placed. *2 seconds*." (numbers only from the key points). NOT a question to the viewer, NOT an interview line.
+- hook_narration: the everyday scene in 1-2 sentences, max 30 words, starting with a cue, e.g. "[curious] You tap Place order. And before you even lock your phone... the kitchen already knows."
+- hook_big: optional 1-3 stamp words over the hook (e.g. "2 SEC"), only if the key points give the fact; else "".
+- series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA STORIES".
+- ONE topic only: pick the single concept from the key points that answers the opening paradox; leave other ideas out (mention them as "Part 2" in the last scene's question if they're strong). The whole narration (hook + scenes + CTA) is about 130-170 words, so the Reel is 45-60 seconds.
+- scenes: 6-8 scenes following the structure in section 2 (paradox, not-a-bug, naive way, the journey stop by stop, twist, memorable line, comment question as the last scene). Each narration 10-25 words.
+- per scene:
+    place: where the traveller is now: kind (one of: ${PLACES.join(", ")}) + label (1-2 words shown on the place, e.g. "Kitchen", "Order queue", "Bank", "Vector DB"). Scenes that stay at the same stop repeat the same kind + label; a new stop = a new place. Use 3-5 different places in total, in journey order.
+    zone: 1 word for the chapter kicker, e.g. "KITCHEN", "QUEUE", "TWIST".
+    headline: max 6 words, one *accent* word.
+    chapter: QUESTION | PROBLEM | WHY | SOLUTION | HOW | EXAMPLE | RECAP (the story section).
+    term: on the stop where a concept is explained, its real name (shown as "THIS IS CALLED <term>"); max 2 per Reel. lines: 0-2 short mono lines for the info card, e.g. "order -> ticket -> cook".
+    big: 1-3 stamp words for the 2-3 punch moments only ("NOT A BUG", "WHAT IF?", "TRUSTED YOU"); else "".
+    beat: usually omit it; "checklist" with labels (3-5 items) shows a list board (a deny list, rules, a recap); "versus" with labels [left, right] and lines "left | right" shows a compare board; "code" with code (max 6 lines) shows a snippet.
+    visual: "none".`;
+
 // Hindi Reels: spoken Hindi the way Indian data/tech creators actually talk (Hinglish), written for a Hindi voice.
 const HINDI = `LANGUAGE: HINDI. The Reel and the Instagram caption are in Hindi for an Indian audience. LinkedIn stays in English.
 - Talk like a friendly Indian tech creator: everyday spoken Hindi (bolchaal ki Hindi), NOT formal or textbook Hindi. Mix in the English tech words people actually say (data, AI, model, pipeline, dashboard, report, customer, prompt, agent, database). Never use heavy Sanskrit words like "आंकड़े" for data or "कृत्रिम बुद्धिमत्ता" for AI.
@@ -134,7 +167,7 @@ Offer for this post: ${offer && offer.id !== "none" ? `${offer.label}.
 - Instagram caption CTA: "Comment ${offer.ig_keyword} and I'll DM you ${offer.slide_offer.replace(/\*/g, "")}."
 - LinkedIn CTA (use as written, near the end): "${offer.linkedin_cta}"` : "None. End Instagram with save/send, LinkedIn with a question."}
 
-${SCHEMA}${(post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? `\n\n${EXPLAINER}` : ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
+${SCHEMA}${({ explainer: `\n\n${EXPLAINER}`, story: `\n\n${STORY}` })[scriptFamily(post.reel_style || DEFAULT_REEL_STYLE)] || ""}${post.language === "hi" ? `\n\n${HINDI}` : ""}`;
 }
 
 // reads ANTHROPIC_API_KEY; retries are done in llm.js so we can switch models
@@ -188,6 +221,21 @@ function demoExplainer(post, points) {
   };
 }
 
+// offline story script: the key points become the stops of one simple journey (a request through a system)
+function demoStory(post, points) {
+  const pts = points.slice(0, 6);
+  const KINDS = ["phone", "gate", "queue", "server", "database", "brain"];
+  const short = (p) => p.replace(/[.:;,]+$/, "").split(/\s+/).slice(0, 5).join(" ");
+  return {
+    hook: `${post.topic}`.split(/\s+/).slice(0, 5).join(" "), hook_narration: `[curious] You use ${post.topic} every day. But what actually happens behind the screen?`,
+    series: "DATA STORIES", traveller: "REQUEST", hook_big: "",
+    scenes: [
+      ...pts.map((p, i) => ({ headline: short(p), narration: p, place: { kind: KINDS[i % KINDS.length], label: short(p).split(" ").slice(0, 2).join(" ") }, zone: `STEP ${i + 1}`, chapter: i ? "HOW" : "WHY", lines: [], visual: "none", big: "" })),
+      { headline: "The whole *journey*", narration: "That's the whole journey. Which stop surprised you? Tell me in the comments.", place: { kind: KINDS[(pts.length - 1) % KINDS.length], label: short(pts.at(-1) || post.topic).split(" ").slice(0, 2).join(" ") }, zone: "RECAP", chapter: "RECAP", lines: [], visual: "none", big: "" },
+    ],
+  };
+}
+
 function demoDraft(post, offer) {
   const points = post.key_points.split(/\n+/).map((s) => s.replace(/^[-*•\d.)\s]+/, "").trim()).filter(Boolean);
   const words = post.topic.split(" ");
@@ -204,7 +252,7 @@ function demoDraft(post, offer) {
     ig_hashtags: ["#datawithanki", "#dataengineering", "#sql", "#learndata"],
     linkedin_text: `${post.topic}, explained simply.\n\n${points.map((p) => "• " + p).join("\n")}\n\n${offer?.linkedin_cta || ""}\n\nWhat confused you most when you learned this?\n\n#dataengineering #datawithanki`,
     linkedin_doc_title: `${post.topic}: ${slides.length + 1}-slide guide`,
-    reel: (post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? demoExplainer(post, points) : {
+    reel: scriptFamily(post.reel_style || DEFAULT_REEL_STYLE) === "story" ? demoStory(post, points) : scriptFamily(post.reel_style || DEFAULT_REEL_STYLE) === "explainer" ? demoExplainer(post, points) : {
       hook: words.length > 6 ? words.slice(0, 5).join(" ") + "…" : post.topic,
       scenes: points.slice(0, 5).map((p, i) => ({ headline: p.split(/[:.]/)[0].split(" ").slice(0, 7).join(" "), lines: p.includes(":") ? [p.split(":").slice(1).join(":").trim()] : [], visual: ["layers", "pipeline", "table", "chart", "network"][i % 5], labels: [] })),
     },
@@ -222,10 +270,10 @@ async function generate(post, offer, feedback) {
   const draft = process.env.ANTHROPIC_API_KEY ? await callClaude(buildPrompt(post, offer), feedback) : demoDraft(post, offer);
   draft.slides = (draft.slides || []).filter((s) => s.type !== "cta").slice(0, 9);
   draft.slides.push(ctaSlide(offer));
-  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, 8);
+  if (draft.reel) draft.reel.scenes = (draft.reel.scenes || []).slice(0, scriptFamily(post.reel_style || DEFAULT_REEL_STYLE) === "story" ? 9 : 8);
   draft.ig_hashtags = (draft.ig_hashtags || []).slice(0, 5); // Instagram caps posts at 5 hashtags
   if (!draft.ig_hashtags.includes("#datawithanki")) draft.ig_hashtags.splice(4, 1, "#datawithanki");
   return draft;
 }
 
-module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE };
+module.exports = { generate, buildPrompt, DRAFT_SCHEMA, MODEL, DEFAULT_REEL_STYLE, scriptFamily };

@@ -17,7 +17,7 @@ const scheduler = require("./scheduler");
 const calendar = require("./calendar");
 const TIMEZONE = process.env.TIMEZONE || "Asia/Kolkata";
 const { STYLES: REEL_STYLES } = require("./reel");
-const { DEFAULT_REEL_STYLE } = require("./generator"); // explainer unless REEL_STYLE says otherwise
+const { DEFAULT_REEL_STYLE, scriptFamily } = require("./generator"); // story unless REEL_STYLE says otherwise
 const DEFAULT_THEME = process.env.DEFAULT_THEME || "light"; // look of new posts: light, night, ember or paper
 const trends = require("./trends");
 
@@ -240,8 +240,8 @@ async function api(req, res, url) {
     if (LANGUAGES.includes(b.language) && b.language !== (post.language || "en")) fields.language = b.language;
     const oldStyle = post.reel_style || DEFAULT_REEL_STYLE;
     if (REEL_STYLES.includes(b.reel_style) && b.reel_style !== oldStyle) fields.reel_style = b.reel_style;
-    // explainer scripts (chapters + diagrams) are written differently from the cinematic ones: switching between them rewrites the script
-    const rewrite = fields.language || (fields.reel_style && (fields.reel_style === "explainer") !== (oldStyle === "explainer"));
+    // story, explainer and cinematic scripts are written differently: switching between those families rewrites the script
+    const rewrite = fields.language || (fields.reel_style && scriptFamily(fields.reel_style) !== scriptFamily(oldStyle));
     if (b.scheduled_at) fields.scheduled_at = new Date(b.scheduled_at).toISOString();
     let p = db.update(id, { ...fields, status: post.status === "approved" ? "ready" : post.status }); // any edit needs re-approval
     if (rewrite) { // the draft is written in the old language / for the old kind of Reel: write it again

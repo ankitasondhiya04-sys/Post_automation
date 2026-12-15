@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- "Story" Reel style (config/reel-style.md): one everyday journey through a small isometric 3D world.
+     A traveller (the order, the request, the car...) moves along a glowing path from place to place; each
+     place is one idea of the explanation. Headline + kicker on top, an info card, big stamp words, boards,
+     karaoke captions. No progress bar. Every frame is drawn by render(t) from the time alone. -->
+<style>
+  :root { --bg:{{bg}}; --panel:{{panel}}; --ink:{{ink}}; --muted:{{muted}}; --accent:{{accent}}; --accent2:{{accent2}}; --path:#FF8A3D; --bad:#E5484D; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1920px; overflow:hidden; background:var(--bg); }
+  body { font-family:"Inter","Inter Display",system-ui,sans-serif; color:var(--ink); }
+  .mono { font-family:"JetBrains Mono",ui-monospace,monospace; }
+  #gl { position:absolute; left:0; top:0; width:1080px; height:1920px; }
+  /* soft fade at the top and bottom so text always reads over the world */
+  #veil { position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 15%, transparent 36%, transparent 70%, color-mix(in srgb, var(--bg) 85%, transparent) 86%, var(--bg) 100%); }
+  .top { position:absolute; top:64px; left:60px; right:60px; display:flex; justify-content:space-between; align-items:center; }
+  .brand { display:flex; align-items:center; gap:14px; font-size:28px; font-weight:700; }
+  .logo { width:46px; height:46px; border-radius:13px; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:900; font-size:21px; display:grid; place-items:center; }
+  .series { font-size:22px; letter-spacing:.22em; color:var(--muted); font-weight:700; }
+  #kick { position:absolute; top:170px; left:0; right:0; text-align:center; font-size:26px; letter-spacing:.28em; font-weight:800; }
+  #kick i { display:inline-block; width:12px; height:12px; border-radius:50%; background:currentColor; margin-right:14px; vertical-align:3px; }
+  #ttl { position:absolute; top:215px; left:60px; right:60px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:82px; line-height:1.05; letter-spacing:-.03em; }
+  #ttl.hook { font-size:92px; top:200px; }
+  .acc { color:var(--accent); }
+  #card { position:absolute; top:420px; left:120px; right:120px; background:var(--panel); border-radius:26px; padding:26px 34px 28px; border-top:8px solid var(--c, var(--accent));
+    box-shadow:0 24px 60px rgba(20,24,40,.16), 0 2px 0 rgba(0,0,0,.04); }
+  #card .k { font-size:21px; letter-spacing:.2em; font-weight:800; color:var(--c, var(--accent)); text-transform:uppercase; }
+  #card .v { font-size:48px; font-weight:850; margin-top:6px; letter-spacing:-.02em; }
+  #card .l { font-size:28px; color:var(--muted); margin-top:10px; line-height:1.35; }
+  #stamp { position:absolute; left:40px; right:40px; top:470px; text-align:center; pointer-events:none; }
+  #stamp div { display:inline-block; font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:132px; line-height:.95; max-width:1000px; letter-spacing:-.03em; text-transform:uppercase;
+    color:var(--ink); -webkit-text-stroke:0; text-shadow:0 10px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 30px 80px rgba(0,0,0,.25); }
+  #stamp small { display:block; font-size:40px; font-weight:700; letter-spacing:0; text-transform:none; margin-top:20px; color:var(--muted); text-shadow:none; }
+  #board { position:absolute; left:150px; right:150px; top:640px; background:#141A2B; color:#F4F6FB; border-radius:26px; padding:30px 36px; box-shadow:0 30px 80px rgba(0,0,0,.3); border:3px solid rgba(255,255,255,.08); }
+  #board .h { font-size:30px; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
+  #board .row { display:flex; align-items:center; gap:18px; font-size:36px; padding:14px 0; border-top:2px solid rgba(255,255,255,.08); font-weight:650; }
+  #board .row:first-of-type { border-top:0; }
+  #board .tick { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; background:var(--accent); color:#0B1220; flex:none; font-size:26px; font-weight:900; }
+  #board .vs { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  #board .vs .c { font-size:30px; line-height:1.3; padding:12px 0; border-top:2px solid rgba(255,255,255,.08); }
+  #board .vs .bad { color:#FF8A8F; } #board .vs .ok { color:#7CF3C8; }
+  #board pre { font-size:32px; line-height:1.45; white-space:pre-wrap; }
+  .lbl { position:absolute; transform:translate(-50%,-100%); white-space:nowrap; font-size:24px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:8px 16px; border-radius:12px;
+    background:var(--panel); color:var(--ink); box-shadow:0 8px 24px rgba(20,24,40,.15); border:2px solid color-mix(in srgb, var(--c) 60%, transparent); }
+  .lbl.trav { background:var(--path); color:#fff; border-color:transparent; font-size:22px; }
+  #cta { position:absolute; left:60px; right:60px; top:200px; text-align:center; display:none; }
+  #cta .h { font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:86px; line-height:1.05; letter-spacing:-.03em; }
+  #cta .pill { display:inline-block; margin-top:34px; padding:22px 38px; border-radius:26px; background:var(--accent); color:#fff; font-size:44px; font-weight:850; }
+  #cta .chips { margin-top:28px; display:flex; gap:14px; justify-content:center; }
+  #cta .chips span { font-size:28px; font-weight:700; padding:12px 22px; border-radius:99px; background:var(--panel); box-shadow:0 8px 24px rgba(20,24,40,.12); }
+  .cap { position:absolute; left:70px; right:70px; top:1610px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:60px; line-height:1.14; }
+  .cap span { display:inline-block; margin:0 .13em; color:var(--muted); opacity:.55; }
+  .cap span.said { color:var(--ink); opacity:1; } .cap span.on { color:var(--accent); opacity:1; }
+</style></head>
+<body>
+<canvas id="gl" width="1080" height="1920"></canvas>
+<div id="labels"></div>
+<div id="veil"></div>
+<div class="top"><div class="brand"><div class="logo">dA</div><span>{{handle}}</span></div><div class="series mono" id="series"></div></div>
+<div id="kick" class="mono"></div>
+<div id="ttl"></div>
+<div id="card"><div class="k mono"></div><div class="v"></div><div class="l mono"></div></div>
+<div id="board"></div>
+<div id="stamp"></div>
+<div id="cta"></div>
+<div class="cap" id="cap"></div>
+<script>window.REEL = {{data}};</script>
+<script type="module">
+import * as THREE from "/three.module.js";
+const REEL = window.REEL, HI = REEL.lang === "hi";
+const C = getComputedStyle(document.documentElement);
+const col = (n) => C.getPropertyValue("--" + n).trim();
+const ACC = col("accent"), ACC2 = col("accent2"), BG = col("bg"), PANEL = col("panel"), PATH = col("path"), BAD = col("bad");
+const LIGHT = (() => { const h = BG.replace("#", ""); const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; })();
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeBack = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const accent = (s = "") => esc(s).replace(/\*(.+?)\*/g, '<span class="acc">$1</span>');
+const plain = (s = "") => String(s).replace(/\*/g, "");
+const hr = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }; // deterministic "random"
+const $ = (q) => document.querySelector(q);
+
+// ---------- timeline -------------------------------------------------------------------------
+const pts = REEL.scenes || [];
+const placeOf = (s) => (s && s.place && s.place.kind ? s.place : null);
+const firstPlace = pts.map(placeOf).find(Boolean) || { kind: "person", label: HI ? "आप" : "You" };
+const scenes = [
+  { kind: "hook", headline: REEL.hook, place: placeOf(pts[0]) || firstPlace, big: REEL.hook_big },
+  ...pts.map((s) => ({ kind: "point", ...s })),
+  { kind: "cta", ...REEL.cta },
+];
+(REEL.timing || []).forEach((tm, i) => scenes[i] && Object.assign(scenes[i], tm));
+for (const s of scenes) {
+  if (s.dur) continue;
+  const n = plain(s.narration || s.headline || "").split(/\s+/).length;
+  s.dur = s.kind === "cta" ? 4.5 : clamp(2.4 + n * 0.32, 3, 9);
+}
+let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
+window.TOTAL = acc; window.STARTS = scenes.map((s) => s.start);
+$("#series").textContent = REEL.series || "";
+
+// ---------- the world: one place per distinct stop, along a path that climbs up the screen ------
+const key = (p) => `${p.kind}|${plain(p.label || "").toLowerCase()}`;
+const places = [];
+scenes.forEach((s, i) => {
+  if (s.kind === "cta") return;
+  const p = placeOf(s) || (i > 0 ? scenes[i - 1]._place : firstPlace);
+  let k = places.findIndex((x) => x.key === key(p));
+  if (k < 0) { places.push({ key: key(p), kind: p.kind, label: p.label || "", first: i }); k = places.length - 1; }
+  s._place = places[k]; s._pi = k;
+});
+// iso: screen-up = world (-1, 0, -1), screen-right = world (1, 0, -1)
+const UP = new THREE.Vector3(-1, 0, -1).normalize(), RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+const STEP = 7.2, WIG = [0, 1, -1, 0.6, -0.8, 1, -0.4, 0.9, -1, 0.3, 0.8, -0.7, 0.2, -0.9, 0.7];
+places.forEach((p, k) => { p.pos = UP.clone().multiplyScalar(k * STEP).add(RIGHT.clone().multiplyScalar(WIG[k % WIG.length] * 3.6)); });
+
+const canvas = $("#gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(1080, 1920, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const GROUND = new THREE.Color(BG).offsetHSL(0, LIGHT ? -0.02 : 0.02, LIGHT ? -0.045 : 0.035);
+scene.background = new THREE.Color(BG);
+const VIEW = 13.5; // world units visible vertically
+const camera = new THREE.OrthographicCamera(-VIEW * 0.5625 / 2, VIEW * 0.5625 / 2, VIEW / 2, -VIEW / 2, -200, 400);
+const CAM_DIR = new THREE.Vector3(1, 1.15, 1).normalize();
+scene.add(new THREE.HemisphereLight(0xffffff, LIGHT ? 0xd9d1c0 : 0x202840, LIGHT ? 1.6 : 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, LIGHT ? 1.7 : 1.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: GROUND, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(600, 200, LIGHT ? 0xbdb4a2 : 0x3a4566, LIGHT ? 0xbdb4a2 : 0x3a4566);
+grid.material.transparent = true; grid.material.opacity = LIGHT ? 0.22 : 0.3; grid.position.y = 0.01; scene.add(grid);
+
+// materials
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.55, metalness: 0.05, ...o });
+const glow = (c, k = 0.9) => mat(c, { emissive: new THREE.Color(c), emissiveIntensity: k });
+const box = (w, h, d, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.castShadow = g.receiveShadow = true; return g; };
+const cyl = (rt, rb, h, m, seg = 32) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.castShadow = g.receiveShadow = true; return g; };
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+const PAL = { green: ACC, violet: ACC2, orange: "#FF9F43", blue: "#4EA8FF", pink: "#F25C8A", teal: "#2EC4B6", yellow: "#F7C948", red: "#E5484D", slate: "#5B6478", white: "#F4F2EC" };
+
+// ---------- place library (each about 3 x 3 units) ----------------------------------------------
+const MAKE = {
+  person(c) { const g = new THREE.Group(); g.add(at(cyl(0.55, 0.7, 1.5, mat(c)), 0, 0.75, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), mat("#F2C9A0")), 0, 1.95, 0)); g.children.forEach((m) => (m.castShadow = true)); return g; },
+  phone(c) { const g = new THREE.Group(); const b = box(1.5, 2.8, 0.25, mat("#1B2133")); b.rotation.x = -0.25; g.add(at(b, 0, 1.6, 0)); const s = box(1.3, 2.4, 0.05, glow(c, 0.7)); s.rotation.x = -0.25; g.add(at(s, 0, 1.62, 0.16)); return g; },
+  laptop(c) { const g = new THREE.Group(); g.add(at(box(2.4, 0.15, 1.6, mat(PAL.slate)), 0, 0.08, 0)); const s = box(2.4, 1.5, 0.1, mat("#1B2133")); s.rotation.x = -0.2; g.add(at(s, 0, 0.85, -0.75)); const sc = box(2.2, 1.3, 0.04, glow(c, 0.6)); sc.rotation.x = -0.2; g.add(at(sc, 0, 0.86, -0.69)); return g; },
+  shop(c) { const g = new THREE.Group(); g.add(at(box(3, 1.9, 2.4, mat(PAL.white)), 0, 0.95, 0)); for (let k = 0; k < 5; k++) g.add(at(box(0.62, 0.35, 2.7, mat(k % 2 ? PAL.white : c)), -1.24 + k * 0.62, 2.15, 0.15)); g.add(at(box(0.9, 1.2, 0.05, mat("#3B4256")), 0, 0.6, 1.22)); g.add(at(box(2.8, 0.5, 0.1, glow(c, 0.25)), 0, 2.6, -1.0)); return g; },
+  kitchen(c) { const g = MAKE.shop(c); g.add(at(cyl(0.3, 0.3, 1.4, mat(PAL.slate)), 0.9, 3.0, -0.6)); return g; },
+  bank(c) { const g = new THREE.Group(); g.add(at(box(3.2, 0.3, 2.6, mat(PAL.white)), 0, 0.15, 0)); for (let k = 0; k < 4; k++) g.add(at(cyl(0.18, 0.18, 1.8, mat(PAL.white)), -1.1 + k * 0.73, 1.2, 0.9)); g.add(at(box(3.0, 1.8, 1.6, mat(c)), 0, 1.2, -0.4)); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 0.9, 4), mat(PAL.white)); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.6); roof.castShadow = true; g.add(at(roof, 0, 2.55, 0)); return g; },
+  server(c) { const g = new THREE.Group(); for (let k = 0; k < 2; k++) { const x = -0.7 + k * 1.4; g.add(at(box(1.1, 2.6, 1.3, mat("#2A3147")), x, 1.3, 0)); for (let j = 0; j < 4; j++) g.add(at(box(0.8, 0.08, 0.05, glow(c, 1)), x, 0.5 + j * 0.55, 0.66)); } return g; },
+  database(c) { const g = new THREE.Group(); for (let k = 0; k < 3; k++) g.add(at(cyl(1.2, 1.2, 0.7, mat(c)), 0, 0.4 + k * 0.82, 0)); for (let k = 0; k < 2; k++) g.add(at(cyl(1.22, 1.22, 0.1, mat(PAL.white)), 0, 0.8 + k * 0.82, 0)); return g; },
+  gate(c) { const g = new THREE.Group(); g.add(at(box(0.5, 2.8, 0.5, mat(c)), -1.3, 1.4, 0)); g.add(at(box(0.5, 2.8, 0.5, mat(c)), 1.3, 1.4, 0)); g.add(at(box(3.2, 0.5, 0.6, mat(c)), 0, 2.9, 0)); return g; },
+  barrier(c) { const g = new THREE.Group(); g.add(at(box(0.8, 1.5, 0.8, mat(PAL.yellow)), -1.4, 0.75, 0)); const arm = new THREE.Group(); for (let k = 0; k < 6; k++) arm.add(at(box(0.5, 0.18, 0.18, mat(k % 2 ? PAL.white : PAL.red)), 0.25 + k * 0.5, 0, 0)); g.add(at(arm, -1.4, 1.3, 0)); g.userData.arm = arm; return g; },
+  globe(c) { const g = new THREE.Group(); g.add(at(box(2.6, 0.5, 2.6, mat(PAL.white)), 0, 0.25, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(1.15, 40, 24), mat(c, { roughness: 0.3 })), 0, 1.75, 0)); const r = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 12, 64), glow(c, 0.8)); r.rotation.x = Math.PI / 2.4; g.add(at(r, 0, 1.75, 0)); g.userData.spin = r; return g; },
+  queue(c) { const g = new THREE.Group(); g.add(at(box(4, 0.3, 1.2, mat(PAL.slate)), 0, 0.15, 0)); const items = new THREE.Group(); for (let k = 0; k < 5; k++) items.add(at(box(0.6, 0.6, 0.6, mat(c)), -1.6 + k * 0.8, 0.6, 0)); g.add(items); g.userData.items = items; return g; },
+  brain(c) { const g = new THREE.Group(); g.add(at(cyl(1.3, 1.5, 0.5, mat(PAL.white)), 0, 0.25, 0)); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), glow(c, 0.45)); b.castShadow = true; g.add(at(b, 0, 1.75, 0)); g.userData.spin = b; return g; },
+  doc(c) { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const p = box(1.8, 0.12, 2.3, mat(k === 3 ? PAL.white : "#E6E1D6")); p.rotation.y = (hr(k) - 0.5) * 0.3; g.add(at(p, 0, 0.1 + k * 0.16, 0)); } g.add(at(box(1.2, 0.02, 0.12, mat(c)), 0, 0.73, -0.5)); g.add(at(box(1.2, 0.02, 0.12, mat(PAL.slate)), 0, 0.73, -0.1)); g.add(at(box(0.8, 0.02, 0.12, mat(PAL.slate)), -0.2, 0.73, 0.3)); return g; },
+  shield(c) { const g = new THREE.Group(); g.add(at(box(2.4, 0.4, 2.4, mat(PAL.white)), 0, 0.2, 0)); const s = box(1.6, 2, 0.4, mat(c)); g.add(at(s, 0, 1.5, 0)); const l = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.12, 12, 32, Math.PI), mat(PAL.white)); g.add(at(l, 0, 1.75, 0.25)); return g; },
+  cloud(c) { const g = new THREE.Group(); [[0, 1.4, 0, 1], [-0.9, 1.1, 0.2, 0.75], [0.9, 1.1, -0.1, 0.8], [0.2, 1.0, 0.7, 0.7]].forEach(([x, y, z, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), mat(c, { roughness: 0.8 })); m.castShadow = true; g.add(at(m, x, y, z)); }); return g; },
+  chart(c) { const g = new THREE.Group(); g.add(at(box(3, 0.2, 1.6, mat(PAL.white)), 0, 0.1, 0)); [1, 1.8, 1.3, 2.6].forEach((h, k) => g.add(at(box(0.5, h, 0.5, mat(k === 3 ? c : PAL.slate)), -1.05 + k * 0.7, 0.2 + h / 2, 0))); return g; },
+  robot(c) { const g = new THREE.Group(); g.add(at(box(1.4, 1.4, 1, mat(c)), 0, 0.9, 0)); g.add(at(box(1.1, 0.9, 0.9, mat(PAL.white)), 0, 2.1, 0)); g.add(at(box(0.16, 0.16, 0.05, glow("#1B2133", 0)), -0.25, 2.15, 0.46)); g.add(at(box(0.16, 0.16, 0.05, glow("#1B2133", 0)), 0.25, 2.15, 0.46)); g.add(at(cyl(0.05, 0.05, 0.5, mat(PAL.slate)), 0, 2.8, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), glow(c)), 0, 3.1, 0)); return g; },
+  warehouse(c) { const g = new THREE.Group(); g.add(at(box(3.2, 1.6, 2.4, mat(PAL.white)), 0, 0.8, 0)); const r = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 32, 1, false, 0, Math.PI), mat(c)); r.rotation.z = Math.PI / 2; r.scale.set(1, 1, 1); r.castShadow = true; g.add(at(r, 0, 1.6, 0)); g.add(at(box(1.2, 1.1, 0.05, mat("#3B4256")), 0, 0.55, 1.22)); return g; },
+  cache(c) { const g = new THREE.Group(); g.add(at(box(2.2, 0.3, 2.2, mat(PAL.white)), 0, 0.15, 0)); for (let k = 0; k < 3; k++) g.add(at(box(1.6, 0.35, 1.6, glow(c, 0.35)), 0, 0.5 + k * 0.45, 0)); return g; },
+  car(c) { const g = new THREE.Group(); g.add(at(box(2.8, 0.7, 1.4, mat(c)), 0, 0.6, 0)); g.add(at(box(1.6, 0.6, 1.3, mat(PAL.white)), -0.2, 1.2, 0)); [[-0.9, 0.7], [0.9, 0.7], [-0.9, -0.7], [0.9, -0.7]].forEach(([x, z]) => { const w = cyl(0.32, 0.32, 0.25, mat("#1B2133")); w.rotation.x = Math.PI / 2; g.add(at(w, x, 0.32, z)); }); return g; },
+};
+const ALIAS = { user: "person", customer: "person", app: "phone", mobile: "phone", computer: "laptop", restaurant: "shop", store: "shop", office: "bank", building: "bank",
+  toll: "barrier", checkpoint: "gate", firewall: "gate", api: "gate", internet: "globe", dns: "globe", network: "globe", llm: "brain", ai: "brain", model: "brain", agent: "robot",
+  files: "doc", document: "doc", pdf: "doc", list: "doc", security: "shield", lock: "shield", storage: "warehouse", lake: "warehouse", dashboard: "chart", report: "chart",
+  vector: "database", table: "database", db: "database", memory: "cache", redis: "cache", queue_: "queue", pipeline: "queue", vehicle: "car" };
+const COLOR = { person: PAL.teal, phone: ACC, laptop: ACC, shop: PAL.orange, kitchen: PAL.red, bank: PAL.blue, server: PAL.blue, database: PAL.pink, gate: PAL.red, barrier: PAL.red,
+  globe: PAL.teal, queue: PAL.yellow, brain: ACC2, doc: PAL.blue, shield: PAL.red, cloud: "#A9C7FF", chart: ACC, robot: ACC2, warehouse: PAL.green, cache: PAL.orange, car: PAL.blue };
+
+const labelsEl = $("#labels");
+for (const p of places) {
+  p.kind = MAKE[p.kind] ? p.kind : ALIAS[String(p.kind).toLowerCase()] || "server";
+  const c = COLOR[p.kind] || ACC;
+  const grp = new THREE.Group();
+  const pad = box(4.2, 0.18, 4.2, mat(LIGHT ? "#FFFFFF" : "#262E48", { roughness: 0.9 }));
+  pad.position.y = 0.09; grp.add(pad);
+  const obj = MAKE[p.kind](c); obj.position.y = 0.18; grp.add(obj);
+  grp.position.copy(p.pos); scene.add(grp);
+  p.grp = grp; p.obj = obj; p.color = c;
+  const bb = new THREE.Box3().setFromObject(obj); p.top = bb.max.y + 0.5;
+  if (p.label) { const el = document.createElement("div"); el.className = "lbl"; el.style.setProperty("--c", c); el.textContent = plain(p.label); labelsEl.appendChild(el); p.el = el; }
+}
+
+// path: straight glowing segments from each place to the next, drawn as the traveller goes
+const segs = [];
+for (let k = 1; k < places.length; k++) {
+  const a = places[k - 1].pos, b = places[k].pos, len = a.distanceTo(b);
+  const m = box(0.34, 0.06, 1, glow(PATH, 0.8)); m.castShadow = false;
+  m.position.copy(a).add(b).multiplyScalar(0.5); m.position.y = 0.08;
+  m.lookAt(b.x, 0.08, b.z);
+  scene.add(m); segs.push({ m, a, b, len });
+}
+// traveller: a glowing cube with a 1-word label
+const trav = box(0.9, 0.9, 0.9, glow(PATH, 0.55)); scene.add(trav);
+const travEl = document.createElement("div"); travEl.className = "lbl trav"; travEl.textContent = plain(REEL.traveller || (HI ? "ऑर्डर" : "REQUEST")); labelsEl.appendChild(travEl);
+const halo = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(PATH), transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+halo.rotation.x = -Math.PI / 2; scene.add(halo);
+// little data dots running along finished path
+const dots = Array.from({ length: 10 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), glow(PATH, 1.2)); scene.add(d); return d; });
+
+// ---------- overlays -------------------------------------------------------------------------
+const CH = { QUESTION: ACC2, PROBLEM: BAD, WHY: "#F59E0B", SOLUTION: ACC, HOW: ACC, EXAMPLE: ACC2, RECAP: ACC };
+const chColor = (s) => CH[String(s.chapter || "").toUpperCase()] || ACC;
+const ttl = $("#ttl"), kick = $("#kick"), card = $("#card"), board = $("#board"), stamp = $("#stamp"), cta = $("#cta");
+let built = -1;
+function build(i) {
+  built = i; const s = scenes[i], c = chColor(s);
+  const isCta = s.kind === "cta";
+  ttl.className = s.kind === "hook" ? "hook" : "";
+  ttl.innerHTML = isCta ? "" : accent(s.headline || "");
+  const zone = plain(s.zone || s._place?.label || s.chapter || "");
+  kick.style.color = c;
+  kick.innerHTML = s.kind === "point" ? `<i></i>${String((s._pi ?? 0) + 1).padStart(2, "0")} · ${esc(zone.toUpperCase())}` : "";
+  // info card: a term ("THIS IS CALLED ...") and/or 1-2 short lines
+  const lines = (s.lines || []).slice(0, 2).map(plain);
+  const showCard = !isCta && s.kind !== "hook" && (s.term || lines.length) && !["checklist", "versus", "code"].includes(s.beat);
+  card.style.display = showCard ? "block" : "none";
+  if (showCard) {
+    card.style.setProperty("--c", c);
+    card.querySelector(".k").textContent = s.term ? (HI ? "इसे कहते हैं" : "THIS IS CALLED") : zone;
+    card.querySelector(".v").textContent = plain(s.term || lines.shift() || "");
+    card.querySelector(".l").innerHTML = lines.map(esc).join("<br>");
+  }
+  // boards: a list, a two-column compare, a code snippet
+  let b = "";
+  if (s.beat === "checklist" && (s.labels || []).length) b = `<div class="h">${esc(plain(s.board_title || s.term || (HI ? "लिस्ट" : "THE LIST")))}</div>` + s.labels.slice(0, 6).map((x, k) => `<div class="row" data-k="${k}"><span class="tick">✓</span>${esc(plain(x))}</div>`).join("");
+  else if (s.beat === "versus" && (s.lines || []).length) {
+    const [l, r] = s.labels?.length >= 2 ? s.labels : [HI ? "पहले" : "Before", HI ? "अब" : "After"];
+    b = `<div class="vs"><div class="h bad">${esc(plain(l))}</div><div class="h ok" style="color:#7CF3C8">${esc(plain(r))}</div>` + s.lines.slice(0, 4).map((x, k) => { const [a, z] = String(x).split("|"); return `<div class="c bad" data-k="${k}">${esc(plain(a || ""))}</div><div class="c ok" data-k="${k}">${esc(plain(z || ""))}</div>`; }).join("") + `</div>`;
+  } else if (s.beat === "code" && s.code) b = `<pre class="mono">${esc(s.code)}</pre>`;
+  board.innerHTML = b; board.style.display = b ? "block" : "none";
+  // big stamp words
+  const big = s.big || (s.beat === "big" ? s.headline : "");
+  stamp.style.top = showCard ? "640px" : "470px";
+  stamp.innerHTML = big && !isCta ? `<div>${esc(plain(big))}${s.big_sub ? `<small>${esc(plain(s.big_sub))}</small>` : ""}</div>` : "";
+  if (s.beat === "big" && !s.big) ttl.innerHTML = "";
+  // final scene
+  cta.style.display = isCta ? "block" : "none";
+  if (isCta) cta.innerHTML = `<div class="h">${accent(s.headline || (HI ? "काम का *लगा*?" : "Found this *useful*?"))}</div>
+    ${s.pill ? `<div class="pill">${esc(s.pill)}</div>` : ""}
+    <div class="chips">${(HI ? ["सेव करो", "दोस्त को भेजो", "फ़ॉलो " + REEL.handle] : ["Save it", "Send to a friend", "Follow " + REEL.handle]).map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
+}
+
+// ---------- karaoke captions -----------------------------------------------------------------
+const capEl = $("#cap");
+function captionWords(s) {
+  if (s._words) return s._words;
+  const phrases = s.phrases?.length ? s.phrases : [{ text: s.narration || "", start: 0, end: s.vDur || 0 }];
+  const words = [];
+  phrases.forEach((ph, pi) => {
+    const ws = String(ph.text).replace(/\[\w+\]/g, "").split(/\s+/).filter(Boolean);
+    const weight = ws.map((w) => w.length + 2 + (/[.,!?;:।]$/.test(w) ? 3 : 0)), total = weight.reduce((a, b) => a + b, 0) || 1;
+    let a = 0; ws.forEach((w, j) => { words.push({ w, at: ph.start + (a / total) * (ph.end - ph.start), pi, j }); a += weight[j]; });
+  });
+  let g = -1; words.forEach((x, k) => { if (k === 0 || x.pi !== words[k - 1].pi || x.j % 5 === 0) g++; x.g = g; });
+  return (s._words = words);
+}
+function captions(s, lt) {
+  const vs = s.vStart || 0, vd = s.vDur || 0;
+  if (!s.narration || !vd) { capEl.innerHTML = ""; return; }
+  const ws = captionWords(s), now = lt - vs;
+  if (now < -0.1 || now > vd + 0.4 || !ws.length) { capEl.innerHTML = ""; return; }
+  const cur = Math.max(0, ws.findLastIndex((x) => x.at <= now));
+  capEl.innerHTML = ws.filter((x) => x.g === ws[cur].g).map((x) => { const k = ws.indexOf(x); return `<span class="${k === cur ? "on" : k < cur ? "said" : ""}">${esc(x.w)}</span>`; }).join("");
+}
+
+// ---------- camera + motion --------------------------------------------------------------------
+const MOVE = 1.3; // seconds the traveller takes to reach a new place
+const v3 = new THREE.Vector3(), tgt = new THREE.Vector3();
+function travellerAt(t) {
+  // where the traveller is at time t: at the scene's place, gliding from the previous place first
+  const i = Math.max(0, scenes.findIndex((s) => t >= s.start && t < s.start + s.dur));
+  const s = scenes[i];
+  if (s.kind === "cta") return { pos: places[places.length - 1].pos.clone(), i, moving: 0, from: places.length - 1, to: places.length - 1, k: 1 };
+  const to = s._pi, prev = i > 0 && scenes[i - 1]._pi != null ? scenes[i - 1]._pi : to;
+  const k = to === prev ? 1 : easeIO((t - s.start) / MOVE);
+  return { pos: places[prev].pos.clone().lerp(places[to].pos, k), i, moving: to === prev ? 0 : 1 - Math.abs(2 * k - 1), from: prev, to, k };
+}
+const project = (p) => { v3.copy(p).project(camera); return [(v3.x * 0.5 + 0.5) * 1080, (-v3.y * 0.5 + 0.5) * 1920]; };
+
+function render(t) {
+  t = clamp(t, 0, TOTAL - 1e-6);
+  const tr = travellerAt(t), i = tr.i, s = scenes[i], lt = t - s.start;
+  if (built !== i) build(i);
+  const isCta = s.kind === "cta";
+  // camera: follows the traveller (smoothed by looking slightly ahead/behind), pulls back for the final scene
+  const look = travellerAt(Math.max(0, t - 0.35)).pos.lerp(tr.pos, 0.5);
+  let zoom = 1 + 0.03 * Math.sin(t * 0.4);
+  if (isCta) {
+    const box3 = new THREE.Box3(); places.forEach((p) => box3.expandByPoint(p.pos));
+    const ctr = box3.getCenter(new THREE.Vector3()), size = box3.getSize(new THREE.Vector3()).length();
+    const k = easeIO(lt / 2.2);
+    look.lerp(ctr, k);
+    zoom = lerp(zoom, Math.min(1, VIEW / (size * 1.25 + 6)), k);
+  }
+  // keep the place in the lower-middle of the screen (headline + card live at the top)
+  tgt.copy(look).add(UP.clone().multiplyScalar(isCta ? 0 : 3.2));
+  camera.position.copy(tgt).addScaledVector(CAM_DIR, 60);
+  camera.lookAt(tgt); camera.zoom = zoom; camera.updateProjectionMatrix();
+  sun.position.copy(tgt).add(new THREE.Vector3(8, 22, 12)); sun.target.position.copy(tgt);
+
+  // places: pop up the first time the story reaches them, then stay
+  places.forEach((p, k) => {
+    const st = scenes[p.first].start + (p.first === 0 ? 0.15 : MOVE * 0.75);
+    const a = clamp((t - st) / 0.7);
+    const sc = a <= 0 ? 0.0001 : easeBack(a);
+    p.grp.scale.set(sc, sc, sc); p.grp.visible = a > 0;
+    if (p.obj.userData.spin) p.obj.userData.spin.rotation.y = t * 0.8;
+    if (p.obj.userData.items) p.obj.userData.items.position.x = ((t * 0.6) % 0.8) - 0.4;
+    if (p.obj.userData.arm) { const here = tr.to === k && s.kind !== "hook" ? clamp((lt - MOVE) / 0.5) : 0; p.obj.userData.arm.rotation.z = here * 1.3; }
+    const active = tr.to === k && !isCta;
+    if (p.el) {
+      const [x, y] = project(p.pos.clone().setY(p.top * sc));
+      p.el.style.left = x + "px"; p.el.style.top = y + "px";
+      p.el.style.opacity = a <= 0 ? 0 : easeOut(a) * (active || isCta ? 1 : 0.7);
+      p.el.style.transform = `translate(-50%,-100%) scale(${active ? 1 : 0.86})`;
+    }
+  });
+  // path: each segment grows as the traveller passes it
+  segs.forEach((g, k) => {
+    let f = 0;
+    if (tr.to > k + 1 || tr.from > k + 1 || isCta) f = 1;
+    else if (tr.to === k + 1 && tr.from === k) f = tr.k;
+    else if (tr.from === k + 1 && tr.to === k + 1) f = 1;
+    g.m.visible = f > 0.001;
+    g.m.scale.set(1, 1, Math.max(0.001, g.len * f));
+    g.m.position.copy(g.a).lerp(g.b, f / 2); g.m.position.y = 0.08;
+  });
+  const done = segs.filter((g) => g.m.visible && g.m.scale.z >= g.len - 1e-3);
+  dots.forEach((d, k) => {
+    if (!done.length) { d.visible = false; return; }
+    const g = done[k % done.length], f = (t * 0.35 + hr(k)) % 1;
+    d.visible = true; d.position.copy(g.a).lerp(g.b, f); d.position.y = 0.25;
+  });
+  // traveller: hops a little while moving, bobs gently when it has arrived
+  const hop = tr.moving * 1.1 + 0.08 * Math.sin(t * 3);
+  trav.position.copy(tr.pos).add(RIGHT.clone().multiplyScalar(1.9)); trav.position.y = 0.6 + hop;
+  trav.rotation.y = t * 0.9; trav.visible = !isCta || lt < 1.2;
+  halo.position.copy(trav.position).setY(0.06); halo.scale.setScalar(1 + 0.15 * Math.sin(t * 4)); halo.visible = trav.visible;
+  { const [x, y] = project(trav.position.clone().setY(trav.position.y + 1)); travEl.style.left = x + "px"; travEl.style.top = y + "px"; travEl.style.opacity = trav.visible ? 1 : 0; }
+  renderer.render(scene, camera);
+
+  // text: quick fade + lift on each scene
+  const inP = easeOut(lt / 0.35), out = i < scenes.length - 1 ? clamp((lt - (s.dur - 0.25)) / 0.25) : 0;
+  const titleNew = i === 0 || (scenes[i - 1].headline !== s.headline);
+  for (const el of [ttl, kick]) { el.style.opacity = titleNew ? inP * (1 - out * 0.0) : 1; el.style.transform = titleNew ? `translateY(${(1 - inP) * 24}px)` : ""; }
+  if (card.style.display !== "none") { const p = (lt - 0.35) / 0.4; card.style.opacity = easeOut(p) * (1 - out); card.style.transform = `translateY(${(1 - easeBack(p)) * 30}px)`; }
+  if (board.innerHTML) {
+    const p = (lt - 0.4) / 0.45; board.style.opacity = easeOut(p) * (1 - out); board.style.transform = `scale(${0.85 + 0.15 * easeBack(p)})`;
+    const rows = [...board.querySelectorAll("[data-k]")], n = Math.max(1, Math.max(...rows.map((r) => +r.dataset.k)) + 1);
+    const per = clamp(((s.vDur || s.dur) - 1) / n, 0.35, 1.6);
+    rows.forEach((r) => { const q = (lt - 0.7 - +r.dataset.k * per) / 0.35; r.style.opacity = 0.15 + 0.85 * easeOut(q); r.style.transform = `translateX(${(1 - easeOut(q)) * -20}px)`; });
+  }
+  if (stamp.innerHTML) {
+    const st = s.big_at != null ? s.big_at : s.kind === "hook" ? 0.6 : Math.max(0.5, (s.vStart || 0) + Math.min(1.4, (s.vDur || s.dur) * 0.25));
+    const p = (lt - st) / 0.35; const el = stamp.firstElementChild;
+    el.style.opacity = easeOut(p) * (1 - out); el.style.transform = `scale(${p <= 0 ? 1.6 : lerp(1.6, 1, easeOut(p))}) rotate(-2deg)`;
+  }
+  if (isCta) [...cta.children].forEach((el, k) => { const p = (lt - 0.9 - k * 0.3) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 40}px)`; });
+  captions(s, lt);
+}
+window.render = render;
+window.READY = true;
+</script>
+</body></html>

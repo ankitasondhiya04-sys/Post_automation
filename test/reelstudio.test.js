@@ -42,7 +42,13 @@ test("ElevenLabs one take is cut into one clip per scene", async () => {
     assert.equal(sent.model_id, "eleven_v4");
     assert.equal(out.clips.length, scenes.length);
     assert.equal(out.clips[1].pcm, null, "empty scene has no audio");
+    assert.ok(out.clips[0].seconds > 0.5 && out.clips[0].seconds < 1.2, "the scene before an empty one keeps only its own words");
     assert.ok(out.clips[2].seconds > 0.8 && out.clips[2].seconds < 2);
+    assert.ok(out.clips.every((c) => !c.seconds || c.continuous), "cut from one take: clips play back to back");
+    // back to back they cover the take without gaps or overlaps: each cut is in the pause between two scenes
+    const spoken = out.clips.filter((c) => c.seconds);
+    const sum = spoken.reduce((a, c) => a + c.seconds, 0);
+    assert.ok(sum > 2.8 && sum < 3.5, `clips cover the whole take (about 2.85 s of speech + tail): ${sum}`);
     assert.equal(out.clips[2].phrases.map((p) => p.text).join(" "), "It looks things up first.");
   } finally {
     global.fetch = real;
@@ -61,4 +67,21 @@ test("trending topics: only real sources, known pillar, enough points", () => {
   assert.deepEqual(out[0].key_points, ["a", "b", "c"]);
   assert.deepEqual(out[0].sources.map((s) => s.url), ["https://example.com/a"]);
   assert.ok(EVERGREEN.length >= 6 && EVERGREEN.every((t) => t.key_points.length >= 4));
+});
+
+test("story Reels: the prompt carries config/reel-style.md, and the script keeps one short topic", () => {
+  const g = require("../src/generator");
+  const { reelScript } = require("../src/reel");
+  const p = g.buildPrompt({ topic: "Queues", pillar: "Data Engineering", format: "reel", key_points: "- a", reel_style: "story" }, null);
+  assert.match(p, /REEL STYLE: STORY/);
+  assert.match(p, /Everyday scene, not a question/);
+  assert.match(p, /ONE topic only/);
+  assert.doesNotMatch(g.buildPrompt({ topic: "Q", pillar: "AI", format: "reel", key_points: "- a", reel_style: "explainer" }, null), /REEL STYLE: STORY/);
+  const deck = require("../samples/food-order-queue.story.json");
+  const s = reelScript(deck);
+  assert.equal(s.style, "story");
+  assert.equal(s.traveller, "ORDER");
+  assert.equal(s.scenes.length, deck.reel.scenes.length);
+  assert.ok(s.scenes.length <= 9, "one topic: at most 9 scenes");
+  assert.equal(s.narration.length, deck.reel.scenes.length + 2);
 });

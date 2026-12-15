@@ -1,0 +1,136 @@
+{
+  "id": "sample-food-order-queue-story",
+  "title": "How does a food app confirm your order instantly? (queues)",
+  "pillar": "Data Engineering",
+  "theme": "light",
+  "language": "en",
+  "reel_style": "story",
+  "key_points": [
+    "When you place an order, the app doesn't wait for the restaurant. It confirms right away.",
+    "The order is written as a message and put in a queue: a line of tickets waiting to be picked up.",
+    "The kitchen (the consumer) picks orders one by one, at its own pace.",
+    "If the kitchen is slow or down for a while, orders wait safely in the queue instead of being lost."
+  ],
+  "slides": [
+    {
+      "type": "cover",
+      "kicker": "Data, explained",
+      "title": "Why your order is confirmed *instantly*",
+      "subtitle": "Queues and consumers, simply."
+    }
+  ],
+  "reel": {
+    "series": "DATA STORIES",
+    "traveller": "ORDER",
+    "hook": "Order placed. *Confirmed.*",
+    "hook_big": "",
+    "hook_narration": "[curious] Friday night. You tap Place order... and the app says Confirmed. Before the restaurant has even looked at it.",
+    "scenes": [
+      {
+        "place": {
+          "kind": "phone",
+          "label": "Your phone"
+        },
+        "zone": "ORDER",
+        "chapter": "QUESTION",
+        "headline": "Confirmed in a *blink*",
+        "big": "WAIT, WHAT?",
+        "narration": "[curious] Wait. How can it confirm an order that nobody has seen yet?",
+        "visual": "none"
+      },
+      {
+        "place": {
+          "kind": "shop",
+          "label": "Restaurant"
+        },
+        "zone": "DESIGN",
+        "chapter": "WHY",
+        "headline": "Not a bug. A *design*.",
+        "big": "NOT A BUG",
+        "narration": "[softly] It's not a trick. It's one of the most common designs in real systems, and a favourite system design interview question.",
+        "visual": "none"
+      },
+      {
+        "place": {
+          "kind": "shop",
+          "label": "Restaurant"
+        },
+        "zone": "PROBLEM",
+        "chapter": "PROBLEM",
+        "headline": "What if the app *waited*?",
+        "big": "STUCK",
+        "narration": "[serious] Imagine the app waited for the restaurant to say yes. On a busy night, the kitchen is slow... and every customer's screen just spins.",
+        "visual": "none"
+      },
+      {
+        "place": {
+          "kind": "queue",
+          "label": "Order line"
+        },
+        "zone": "QUEUE",
+        "chapter": "SOLUTION",
+        "headline": "The order becomes a *ticket*",
+        "term": "Queue",
+        "lines": [
+          "order -> ticket -> line"
+        ],
+        "narration": "[excited] So instead, your order is written on a ticket and dropped into a line. The app's job is done. This is called a queue.",
+        "visual": "none"
+      },
+      {
+        "place": {
+          "kind": "kitchen",
+          "label": "Kitchen"
+        },
+        "zone": "KITCHEN",
+        "chapter": "HOW",
+        "headline": "Cooks at its *own pace*",
+        "term": "Consumer",
+        "lines": [
+          "one ticket at a time"
+        ],
+        "narration": "The kitchen picks up tickets one by one, at its own speed. Nobody's phone is waiting. In tech, the kitchen is the consumer.",
+        "visual": "none"
+      },
+      {
+        "place": {
+          "kind": "kitchen",
+          "label": "Kitchen"
+        },
+        "zone": "TWIST",
+        "chapter": "EXAMPLE",
+        "headline": "Kitchen down? Tickets *wait*",
+        "lines": [
+          "nothing is lost"
+        ],
+        "narration": "[serious] And if the kitchen stops for a while? The tickets don't vanish. They wait safely in the line until it's back.",
+        "visual": "none",
+        "big": "WHAT IF?"
+      },
+      {
+        "place": {
+          "kind": "kitchen",
+          "label": "Kitchen"
+        },
+        "zone": "RECAP",
+        "chapter": "RECAP",
+        "headline": "It just *trusted the line*",
+        "narration": "[softly] So the app never cooked anything. It just wrote a ticket... and trusted the line.",
+        "visual": "none",
+        "big": "TRUSTED"
+      },
+      {
+        "place": {
+          "kind": "kitchen",
+          "label": "Kitchen"
+        },
+        "zone": "YOUR TURN",
+        "chapter": "QUESTION",
+        "headline": "Where else is a *queue*?",
+        "narration": "[curious] Where else have you seen a line like this in real life? Tell me in the comments, and send this to a friend preparing for interviews.",
+        "visual": "none"
+      }
+    ],
+    "cta_narration": ""
+  }
+}

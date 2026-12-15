@@ -103,7 +103,7 @@
   <section id="detail"><div class="card empty">Add a topic to get a sample post, or pick one from the list.</div></section>
 </main>
 <script>
-const STYLE_NAMES = { explainer: "Explainer: interactive diagram", cinematic: "Cinematic: bold motion graphics", minimal: "Minimal: clean and calm", film: "Film: 3D scenes" };
+const STYLE_NAMES = { story: "Story: everyday journey in a 3D world", explainer: "Explainer: interactive diagram", cinematic: "Cinematic: bold motion graphics", minimal: "Minimal: clean and calm", film: "Film: 3D scenes" };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let cfg, posts = [], selected = null;

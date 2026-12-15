@@ -40,6 +40,8 @@
   .cap span { display:inline-block; margin:0 .14em; color:#fff; opacity:.5; }
   .cap span.on { color:var(--accent); opacity:1; } .cap span.said { opacity:1; }
   #dip { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; }
+  /* no progress bar on top (it pulls the eye to "how much is left") */
+  .segs { display:none !important; }
 </style></head>
 <body>
 <canvas id="gl"></canvas>
