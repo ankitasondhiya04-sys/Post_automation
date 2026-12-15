@@ -53,7 +53,8 @@
       {
         "place": {
           "kind": "shop",
-          "label": "Restaurant"
+          "label": "Restaurant",
+          "state": "busy"
         },
         "zone": "PROBLEM",
         "chapter": "PROBLEM",
@@ -95,7 +96,8 @@
       {
         "place": {
           "kind": "kitchen",
-          "label": "Kitchen"
+          "label": "Kitchen",
+          "state": "down"
         },
         "zone": "TWIST",
         "chapter": "EXAMPLE",

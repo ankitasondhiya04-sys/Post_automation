@@ -53,7 +53,7 @@ const DRAFT_SCHEMA = {
               // explainer style only
               chapter: { type: "string", enum: CHAPTERS }, beat: { type: "string", enum: BEATS }, term: str, step: { type: "integer" }, target: str, figures: { type: "array", items: str },
               // story style only
-              place: { type: "object", additionalProperties: false, required: ["kind", "label"], properties: { kind: { type: "string", enum: PLACES }, label: str } },
+              place: { type: "object", additionalProperties: false, required: ["kind", "label"], properties: { kind: { type: "string", enum: PLACES }, label: str, state: { type: "string", enum: ["", "down", "busy"] } } },
               zone: str, big: str,
             },
           },
@@ -131,8 +131,9 @@ How to fill reel for this style:
 - series: 1-3 words for the series name at the top, e.g. "AI SIMPLIFIED", "DATA STORIES".
 - ONE topic only: pick the single concept from the key points that answers the opening paradox; leave other ideas out (mention them as "Part 2" in the last scene's question if they're strong). The whole narration (hook + scenes + CTA) is about 130-170 words, so the Reel is 45-60 seconds.
 - scenes: 6-8 scenes following the structure in section 2 (paradox, not-a-bug, naive way, the journey stop by stop, twist, memorable line, comment question as the last scene). Each narration 10-25 words.
+- The picture changes on every spoken phrase (the camera cuts to a new angle), so write narration in short phrases of 4-10 words separated by commas or full stops.
 - per scene:
-    place: where the traveller is now: kind (one of: ${PLACES.join(", ")}) + label (1-2 words shown on the place, e.g. "Kitchen", "Order queue", "Bank", "Vector DB"). Scenes that stay at the same stop repeat the same kind + label; a new stop = a new place. Use 3-5 different places in total, in journey order.
+    place: where the traveller is now: kind (one of: ${PLACES.join(", ")}) + label (1-2 words shown on the place, e.g. "Kitchen", "Order queue", "Bank", "Vector DB"). Scenes that stay at the same stop repeat the same kind + label; a new stop = a new place. Use 3-5 different places in total, in journey order. Optional place.state: "down" when the scene says the place stops / fails / is offline (it greys out, tickets pile up), "busy" for a rush or overload (it shakes); else "".
     zone: 1 word for the chapter kicker, e.g. "KITCHEN", "QUEUE", "TWIST".
     headline: max 6 words, one *accent* word.
     chapter: QUESTION | PROBLEM | WHY | SOLUTION | HOW | EXAMPLE | RECAP (the story section).

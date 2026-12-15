@@ -63,6 +63,11 @@ Short beats long: 45-60 seconds, 6-8 scenes.
   (customer, phone, restaurant, kitchen, queue, bank, server, database, gate, AI brain...).
 - **One traveller** moves along a glowing path between the places: a small glowing cube with a 1-word label
   (ORDER, QUERY, REQUEST, TICKET). The camera glides with it, so the viewer always knows where we are.
+- **Something changes every 2-3 seconds.** The camera cuts to a new angle on every spoken phrase (close-up,
+  orbit left/right, low angle, high angle, follow the traveller), then slowly pushes in; each cut lands with a
+  small pulse and sparks on the place. Places live: smoke from the kitchen, blinking server lights, tickets
+  flying in from the previous stop. A place can be "down" (greys out, tickets pile up) or "busy" (shakes).
+  Stamp words pop in, hold about 2 seconds, and leave. Write narration in short phrases so the cuts have beats.
 - Places appear when the story reaches them and stay, so at the end the whole system is visible.
   The final scene pulls the camera back to show the full world: the recap is the picture itself.
 - datawithanki colours: the brand theme (light cream world by default, `night` theme for dark navy),
