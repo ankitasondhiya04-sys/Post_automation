@@ -259,6 +259,14 @@ async function api(req, res, url) {
     return json(res, 200, p);
   }
 
+  // Render again with the same script, e.g. to add the voice once ELEVENLABS_API_KEY is set. An edit: approved -> ready.
+  if (action === "rerender" && req.method === "POST") {
+    if (["published", "publishing"].includes(post.status)) return json(res, 409, { error: "Already published" });
+    if (!post.draft) return json(res, 400, { error: "Generate the sample first" });
+    const p = db.update(id, { status: post.status === "approved" ? "ready" : post.status, error: null });
+    return json(res, 200, await renderAndSave(p, p.draft));
+  }
+
   if (action === "regenerate" && req.method === "POST") {
     if (post.status === "published") return json(res, 409, { error: "Already published" });
     const b = await body(req);
@@ -346,6 +354,9 @@ http
     console.log(`Reel Studio:  http://localhost:${PORT}/reels`);
     console.log(process.env.DRY_RUN !== "false" ? "DRY RUN: nothing will really be posted. Set DRY_RUN=false to go live." : "LIVE: approved posts will be published.");
     if (!process.env.ANTHROPIC_API_KEY) console.log("No ANTHROPIC_API_KEY: using offline demo drafts.");
+    const vp = require("./voice").provider();
+    console.log(vp === "elevenlabs" ? `Voice: ElevenLabs (English voice ${process.env.ELEVENLABS_VOICE_ID || "default"}, Hindi ${process.env.ELEVENLABS_VOICE_ID_HI || "same"})`
+      : vp === "none" ? "Voice: none. Add ELEVENLABS_API_KEY to .env and restart, or Reels have music only." : `Voice: ${vp}`);
     scheduler.start();
     autoDaily();
   });

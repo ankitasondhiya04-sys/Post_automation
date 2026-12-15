@@ -274,6 +274,12 @@ function paint() {
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id.localeCompare(a.id));
   $("posts").innerHTML = list.map(card).join("") || `<div class="empty">Nothing here yet. Pick a trending idea or write a topic.</div>`;
 }
+// same script, rendered again (picks up the voice once ElevenLabs is set up)
+async function rerender(id, btn) {
+  btn.disabled = true;
+  try { await api(`/api/posts/${id}/rerender`, { method: "POST" }); await load(); }
+  catch (e) { alert(e.message); btn.disabled = false; }
+}
 // an old-style Reel -> the story look (the script is rewritten for it, then the Reel renders again)
 async function restyle(id, btn) {
   btn.disabled = true;
@@ -300,6 +306,7 @@ function card(p) {
       <span class="st ${p.status}">${esc(p.status)}</span></div>
     ${video || slides ? `<div class="media">${video}${slides}</div>` : ""}
     ${p.error ? `<div class="err">${esc(p.error)}</div>` : ""}
+    ${hasReel && reel?.status === "ready" && reel.voice === "none" ? `<div class="hint">🔇 No voice in this Reel: ${CFG.voice === "none" ? "the app doesn't see ELEVENLABS_API_KEY. Add it to .env, restart the app, then click 🔊 Add voice." : "it was made before the voice was set up. Click 🔊 Add voice."}</div>` : ""}
     ${d.ig_caption ? `<details><summary>Caption &amp; LinkedIn text</summary><pre class="cap">${esc(d.ig_caption)}\n\n${esc((d.ig_hashtags || []).join(" "))}</pre><pre class="cap">${esc(d.linkedin_text)}</pre></details>` : ""}
     <div class="actions">
       ${reel?.status === "ready" ? `<a href="${esc(reel.preview_url)}" download><button class="ghost small">⬇ MP4</button></a>` : ""}
@@ -308,6 +315,7 @@ function card(p) {
       ${p.status === "approved" ? `<button class="ghost small" onclick="act('${p.id}','unapprove',this)">Unapprove</button>` : ""}
       ${!["published", "publishing"].includes(p.status) ? `
         ${hasReel && !["story", "explainer"].includes(p.reel_style) ? `<button class="small accent" onclick="restyle('${p.id}',this)">✨ Remake in story look</button>` : ""}
+        ${hasReel && p.draft && reel?.voice === "none" && CFG.voice !== "none" ? `<button class="small accent" onclick="rerender('${p.id}',this)">🔊 Add voice</button>` : ""}
         <button class="ghost small" onclick="redo('${p.id}',this)">↻ Redo with feedback</button>
         <button class="ghost small" onclick="twin('${p.id}','${other}',this)">+ ${LANG[other]} version</button>
         ${hasReel && p.draft ? `<label class="small" style="margin:0"><button class="ghost small" onclick="this.nextElementSibling.click()">🎙 My voice</button><input type="file" accept="audio/*" hidden onchange="voice('${p.id}',this)"></label>` : ""}
