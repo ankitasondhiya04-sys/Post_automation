@@ -4,7 +4,9 @@ The house style for AI and data explainer Reels. The script writer (Claude) foll
 Reel template (`src/templates/reel-story.html`) draws it. Change this file to change every future Reel.
 
 Learned from two strong reference Reels, a FASTag toll-plaza story about async payments and a request
-travelling through a 3-tier cloud design. We copy how they *explain*, not how they look.
+travelling through a 3-tier cloud design. The toll-plaza Reel is the main reference for the visuals
+(a dusk 3D world filmed with many cuts, big bold words); we build that kind of look with our own
+world, brand and words, never its names, logos or signs.
 
 ## 1. The idea in one line
 Every concept is told as **one everyday journey** that the viewer already knows: an order at a restaurant,
@@ -46,33 +48,34 @@ Short beats long: 45-60 seconds, 6-8 scenes.
 - Leave a beat of silence only before big reveals ("[pause]"), not at every scene change.
 - Numbers only if they are in Ankita's key points. Never invent a statistic, a company or a quote.
 
-## 4. On-screen language
-- **Headline** at the top of every scene, max 6 words, with one *accent* word: "Order hits the *queue*.",
-  "Kitchen gets a *ticket*.".
-- **Chapter kicker** above it: a step number + short zone, e.g. "02 · KITCHEN", "03 · QUEUE".
-- **Info card** under the headline when a term is introduced: tiny label (the term in caps), bold title,
-  1-2 short lines like "order -> ticket -> cook", "waits for nobody".
-- **Big stamp words** for the 2-3 punch moments only: "2 SEC", "NOT A BUG", "WHAT IF?", "TRUSTED YOU".
-  1-3 words, all caps, huge.
-- **Boards** (lists) when the story has a list: a deny list, a menu, a set of rules, a recap.
-- Karaoke captions at the bottom, 4-5 words at a time, the spoken word highlighted.
-- **No progress bar** at the top. Nothing that shows how much of the video is left.
+## 4. On-screen language (main reference: the toll-plaza Reel)
+- **Big lower-third words**, bold, all caps, white with one yellow accent word, bottom-left: the scene's
+  headline ("WHAT IF THE APP *WAITED*?"), or, when a concept is named, a small "THIS IS CALLED" above the
+  term in big yellow ("QUEUE") with the headline small under it. This is the main text of every scene.
+- **Black sign chips** standing in the world over the building, white bold text in a white-bordered black
+  box: "WAIT, WHAT?", "STUCK", "NOT A BUG". 1-3 words, for 2-3 punch moments; they pop in, hold ~2 s, leave.
+- **A white card** floating in the world for a record or ticket: tiny label, 1-2 short rows
+  ("order -> ticket -> line").
+- **A dark board** for lists (a deny list, rules, a recap), the current row lit in yellow.
+- Small mono chips at the very top: series on the left, handle on the right.
+- **No progress bar** at the top. No karaoke captions: the big words carry the scene.
 
-## 5. Visual language (our own look)
-- A small **isometric 3D world** that builds up as the story moves: each stop of the journey is a place
-  (customer, phone, restaurant, kitchen, queue, bank, server, database, gate, AI brain...).
-- **One traveller** moves along a glowing path between the places: a small glowing cube with a 1-word label
-  (ORDER, QUERY, REQUEST, TICKET). The camera glides with it, so the viewer always knows where we are.
-- **Something changes every 2-3 seconds.** The camera cuts to a new angle on every spoken phrase (close-up,
-  orbit left/right, low angle, high angle, follow the traveller), then slowly pushes in; each cut lands with a
-  small pulse and sparks on the place. Places live: smoke from the kitchen, blinking server lights, tickets
-  flying in from the previous stop. A place can be "down" (greys out, tickets pile up) or "busy" (shakes).
-  Stamp words pop in, hold about 2 seconds, and leave. Write narration in short phrases so the cuts have beats.
-- Places appear when the story reaches them and stay, so at the end the whole system is visible.
-  The final scene pulls the camera back to show the full world: the recap is the picture itself.
-- datawithanki colours: the brand theme (light cream world by default, `night` theme for dark navy),
-  accent green + violet, warm orange path. Soft shadows, rounded shapes, calm motion; no flashy glitches.
-- Handle small at the top left, series name small at the top right.
+## 5. Visual language
+- A **full-frame 3D street world at dusk**: deep indigo sky fading to a warm orange horizon, a lit city
+  skyline, a road with lane dashes, yellow-and-black kerbs, paved sidewalks, warm street lamps, trees.
+  Nothing flat or empty: every frame is the world.
+- **One building per stop** of the story, on alternating sides of the road, with a big lit sign
+  (KITCHEN, ORDER LINE, BANK) and lit windows; what it is sits in front (a queue belt, server racks,
+  a barrier, a phone stand). Buildings appear when the story reaches them and stay.
+- **One traveller**: a small white van carrying a glowing parcel with a 1-word tag (ORDER, REQUEST,
+  QUERY). It drives from stop to stop; the camera follows it while it drives.
+- **Something changes every 2-3 seconds**: the camera cuts to a new shot on every spoken phrase
+  (behind the van, from above, from the sidewalk, at the sign, from the front, wide, low), then slowly
+  pushes in. Places live: kitchen smoke, blinking server lights, tickets flying in from the previous stop.
+  A stop can be "down" (lights off, greyed, tickets pile up) or "busy" (a line of cars stuck behind).
+- The end pulls up into the sky over the whole road, with a short brand card ("This is @datawithanki").
+- Our own brand and words: never copy another creator's names, logos or sign text.
+- Write narration in short phrases so every cut has a beat.
 
 ## 6. Sound
 - Ankita's voice (ElevenLabs clone: Ankita for English, Anki for Hindi) in one continuous take.

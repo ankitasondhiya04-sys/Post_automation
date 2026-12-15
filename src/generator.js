@@ -116,7 +116,7 @@ Rules for reel (these replace the cinematic rules above where they differ):
 - term: on the scene where a concept is first explained, the concept's name, shown as "THIS IS CALLED <term>" (e.g. "Chunks", "Embeddings", "Semantic search"). Explain the idea first, then name it. Max 3 terms per Reel.
 - labels, lines and headline are short and readable on a phone; the narration carries the explanation. visual: use "none".`;
 
-// The "story" Reel: one everyday journey through a small 3D world. The rules live in config/reel-style.md.
+// The "story" Reel: one everyday journey through a dusk 3D street world. The rules live in config/reel-style.md.
 const REEL_STYLE_GUIDE = fs.readFileSync(path.join(__dirname, "..", "config", "reel-style.md"), "utf8");
 const STORY = `REEL STYLE: STORY (one everyday journey). Follow this style guide for the Reel (it replaces the cinematic rules above where they differ):
 

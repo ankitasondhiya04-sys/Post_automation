@@ -1,78 +1,79 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<!-- "Story" Reel style (config/reel-style.md): one everyday journey through a small isometric 3D world.
-     A traveller (the order, the request, the car...) moves along a glowing path from place to place; each
-     place is one idea of the explanation. Headline + kicker on top, an info card, big stamp words, boards,
-     karaoke captions. No progress bar. Every frame is drawn by render(t) from the time alone. -->
+<!-- "Story" Reel style (config/reel-style.md): one everyday journey, filmed like a short 3D film.
+     A dusk street world fills the whole frame: a road, street lamps, a city skyline, and one building per
+     stop of the story with a big lit sign. The traveller (a small white van carrying the ORDER / REQUEST)
+     drives from stop to stop. The camera cuts to a new shot on every spoken phrase (behind the van, from
+     above, from the side, at the sign, wide). Text is big and bold in the lower third, with black sign
+     chips and boards standing in the world. No progress bar. Every frame is drawn by render(t). -->
 <style>
-  :root { --bg:{{bg}}; --panel:{{panel}}; --ink:{{ink}}; --muted:{{muted}}; --accent:{{accent}}; --accent2:{{accent2}}; --path:#FF8A3D; --bad:#E5484D; }
+  :root { --ink:#FFFFFF; --muted:rgba(255,255,255,.72); --accent:{{accent}}; --accent2:{{accent2}}; --hot:#FFC53D; --bad:#FF5A5F; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html, body { width:1080px; height:1920px; overflow:hidden; background:var(--bg); }
+  html, body { width:1080px; height:1920px; overflow:hidden; background:#0E1430; }
   body { font-family:"Inter","Inter Display",system-ui,sans-serif; color:var(--ink); }
   .mono { font-family:"JetBrains Mono",ui-monospace,monospace; }
   #gl { position:absolute; left:0; top:0; width:1080px; height:1920px; }
-  /* soft fade at the top and bottom so text always reads over the world */
+  /* soft dark fades so text always reads over the picture */
   #veil { position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 15%, transparent 36%, transparent 70%, color-mix(in srgb, var(--bg) 85%, transparent) 86%, var(--bg) 100%); }
-  .top { position:absolute; top:64px; left:60px; right:60px; display:flex; justify-content:space-between; align-items:center; }
-  .brand { display:flex; align-items:center; gap:14px; font-size:28px; font-weight:700; }
-  .logo { width:46px; height:46px; border-radius:13px; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:900; font-size:21px; display:grid; place-items:center; }
-  .series { font-size:22px; letter-spacing:.22em; color:var(--muted); font-weight:700; }
-  #kick { position:absolute; top:170px; left:0; right:0; text-align:center; font-size:26px; letter-spacing:.28em; font-weight:800; }
-  #kick i { display:inline-block; width:12px; height:12px; border-radius:50%; background:currentColor; margin-right:14px; vertical-align:3px; }
-  #ttl { position:absolute; top:215px; left:60px; right:60px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:82px; line-height:1.05; letter-spacing:-.03em; }
-  #ttl.hook { font-size:92px; top:200px; }
-  .acc { color:var(--accent); }
-  #card { position:absolute; top:420px; left:120px; right:120px; background:var(--panel); border-radius:26px; padding:26px 34px 28px; border-top:8px solid var(--c, var(--accent));
-    box-shadow:0 24px 60px rgba(20,24,40,.16), 0 2px 0 rgba(0,0,0,.04); }
-  #card .k { font-size:21px; letter-spacing:.2em; font-weight:800; color:var(--c, var(--accent)); text-transform:uppercase; }
-  #card .v { font-size:48px; font-weight:850; margin-top:6px; letter-spacing:-.02em; }
-  #card .l { font-size:28px; color:var(--muted); margin-top:10px; line-height:1.35; }
-  #stamp { position:absolute; left:40px; right:40px; top:470px; text-align:center; pointer-events:none; }
-  #stamp div { display:inline-block; font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:132px; line-height:.95; max-width:1000px; letter-spacing:-.03em; text-transform:uppercase;
-    color:var(--ink); -webkit-text-stroke:0; text-shadow:0 10px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 30px 80px rgba(0,0,0,.25); }
-  #stamp small { display:block; font-size:40px; font-weight:700; letter-spacing:0; text-transform:none; margin-top:20px; color:var(--muted); text-shadow:none; }
-  #board { position:absolute; left:150px; right:150px; top:640px; background:#141A2B; color:#F4F6FB; border-radius:26px; padding:30px 36px; box-shadow:0 30px 80px rgba(0,0,0,.3); border:3px solid rgba(255,255,255,.08); }
-  #board .h { font-size:30px; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
-  #board .row { display:flex; align-items:center; gap:18px; font-size:36px; padding:14px 0; border-top:2px solid rgba(255,255,255,.08); font-weight:650; }
-  #board .row:first-of-type { border-top:0; }
-  #board .tick { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; background:var(--accent); color:#0B1220; flex:none; font-size:26px; font-weight:900; }
-  #board .vs { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
-  #board .vs .c { font-size:30px; line-height:1.3; padding:12px 0; border-top:2px solid rgba(255,255,255,.08); }
-  #board .vs .bad { color:#FF8A8F; } #board .vs .ok { color:#7CF3C8; }
-  #board pre { font-size:32px; line-height:1.45; white-space:pre-wrap; }
-  .lbl { position:absolute; transform:translate(-50%,-100%); white-space:nowrap; font-size:24px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:8px 16px; border-radius:12px;
-    background:var(--panel); color:var(--ink); box-shadow:0 8px 24px rgba(20,24,40,.15); border:2px solid color-mix(in srgb, var(--c) 60%, transparent); }
-  .lbl.trav { background:var(--path); color:#fff; border-color:transparent; font-size:22px; }
-  #cta { position:absolute; left:60px; right:60px; top:200px; text-align:center; display:none; }
-  #cta .h { font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:86px; line-height:1.05; letter-spacing:-.03em; }
-  #cta .pill { display:inline-block; margin-top:34px; padding:22px 38px; border-radius:26px; background:var(--accent); color:#fff; font-size:44px; font-weight:850; }
-  #cta .chips { margin-top:28px; display:flex; gap:14px; justify-content:center; }
-  #cta .chips span { font-size:28px; font-weight:700; padding:12px 22px; border-radius:99px; background:var(--panel); box-shadow:0 8px 24px rgba(20,24,40,.12); }
-  .cap { position:absolute; left:70px; right:70px; top:1610px; text-align:center; font-family:"Inter Display","Inter",sans-serif; font-weight:850; font-size:60px; line-height:1.14; }
-  .cap span { display:inline-block; margin:0 .13em; color:var(--muted); opacity:.55; }
-  .cap span.said { color:var(--ink); opacity:1; } .cap span.on { color:var(--accent); opacity:1; }
+    background:linear-gradient(180deg, rgba(6,10,28,.55) 0%, rgba(6,10,28,0) 14%, rgba(6,10,28,0) 58%, rgba(6,10,28,.55) 80%, rgba(6,10,28,.8) 100%); }
+  .top { position:absolute; top:62px; left:54px; right:54px; display:flex; justify-content:space-between; }
+  .chip { font-size:22px; letter-spacing:.14em; font-weight:700; padding:9px 14px; border-radius:8px; background:rgba(8,12,30,.55); border:1px solid rgba(255,255,255,.18); text-transform:uppercase; }
+  .chip b { color:var(--hot); font-weight:700; }
+  /* the big lower-third words */
+  #low { position:absolute; left:62px; right:62px; bottom:250px; }
+  #low .k { font-size:28px; font-weight:800; letter-spacing:.22em; color:var(--hot); text-transform:uppercase; margin-bottom:10px; }
+  #low .h { font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:118px; line-height:.98; letter-spacing:-.035em; text-transform:uppercase;
+    text-shadow:0 6px 0 rgba(0,0,0,.28), 0 20px 60px rgba(0,0,0,.55); }
+  #low .h.long { font-size:92px; }
+  #low .s { font-size:36px; font-weight:600; color:var(--muted); margin-top:14px; text-shadow:0 4px 20px rgba(0,0,0,.6); }
+  .acc { color:var(--hot); }
+  /* black sign chips standing in the world ("WAIT...", "WHAT IF?") */
+  #pill { position:absolute; transform:translate(-50%,-100%); white-space:nowrap; font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:64px; letter-spacing:-.01em;
+    text-transform:uppercase; padding:16px 34px 18px; border-radius:22px; background:#0B0F1E; border:4px solid rgba(255,255,255,.92); box-shadow:0 24px 60px rgba(0,0,0,.5); }
+  #pill small { display:block; font-size:26px; font-weight:600; text-transform:none; color:var(--muted); margin-top:4px; letter-spacing:0; }
+  /* a white card in the world (the ticket / record) */
+  #card { position:absolute; width:560px; transform:translate(-50%,-50%) perspective(1400px) rotateY(-14deg) rotateZ(-1.5deg); background:#FBFAF6; color:#141826; border-radius:18px; padding:26px 30px 28px;
+    box-shadow:0 30px 80px rgba(0,0,0,.45); }
+  #card .k { font-size:22px; letter-spacing:.2em; font-weight:800; color:var(--accent); text-transform:uppercase; display:flex; justify-content:space-between; }
+  #card .k span { color:#141826; letter-spacing:.06em; }
+  #card .row { border-top:2px solid #E6E2D8; margin-top:14px; padding-top:12px; }
+  #card .row i { display:block; font-style:normal; font-size:18px; letter-spacing:.14em; color:#8A8F9C; text-transform:uppercase; }
+  #card .row b { display:block; font-size:38px; font-weight:800; margin-top:2px; }
+  /* a dark board in the world (a list, a compare, code) */
+  #board { position:absolute; width:640px; transform:translate(-50%,-50%) perspective(1400px) rotateY(12deg); background:#0B0F1E; border:4px solid rgba(255,255,255,.85); border-radius:22px; padding:28px 34px; box-shadow:0 30px 80px rgba(0,0,0,.5); }
+  #board .h { font-size:42px; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; }
+  #board .sub { font-size:18px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase; margin:4px 0 12px; }
+  #board .row { font-size:34px; font-weight:700; padding:9px 0; border-top:2px solid rgba(255,255,255,.1); font-family:"JetBrains Mono",ui-monospace,monospace; }
+  #board .row.on { color:var(--hot); }
+  #board .vs { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  #board .vs .c { font-size:28px; line-height:1.3; padding:10px 0; border-top:2px solid rgba(255,255,255,.1); }
+  #board .bad { color:#FF8A8F; } #board .ok { color:#7CF3C8; }
+  #board pre { font-size:28px; line-height:1.45; white-space:pre-wrap; }
+  #trav { position:absolute; transform:translate(-50%,-100%); white-space:nowrap; font-size:24px; font-weight:900; letter-spacing:.1em; padding:8px 16px; border-radius:10px; background:#FF8A3D; color:#fff; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  /* the end card */
+  #end { position:absolute; left:60px; right:60px; top:250px; text-align:center; display:none; }
+  #end .h { font-family:"Inter Display","Inter",sans-serif; font-weight:900; font-size:84px; letter-spacing:-.02em; }
+  #end .s { font-size:40px; color:var(--muted); margin-top:12px; }
+  #end .pill { display:inline-block; margin-top:34px; padding:20px 36px; border-radius:22px; background:var(--accent); color:#fff; font-size:42px; font-weight:850; }
+  #end .chips { margin-top:26px; display:flex; gap:14px; justify-content:center; }
+  #end .chips span { font-size:28px; font-weight:700; padding:12px 22px; border-radius:99px; background:rgba(8,12,30,.6); border:1px solid rgba(255,255,255,.25); }
 </style></head>
 <body>
 <canvas id="gl" width="1080" height="1920"></canvas>
-<div id="labels"></div>
 <div id="veil"></div>
-<div class="top"><div class="brand"><div class="logo">dA</div><span>{{handle}}</span></div><div class="series mono" id="series"></div></div>
-<div id="kick" class="mono"></div>
-<div id="ttl"></div>
-<div id="card"><div class="k mono"></div><div class="v"></div><div class="l mono"></div></div>
+<div class="top mono"><div class="chip" id="series"></div><div class="chip">{{handle}}</div></div>
+<div id="card"></div>
 <div id="board"></div>
-<div id="stamp"></div>
-<div id="cta"></div>
-<div class="cap" id="cap"></div>
+<div id="trav"></div>
+<div id="pill"></div>
+<div id="low"><div class="k"></div><div class="h"></div><div class="s"></div></div>
+<div id="end"></div>
 <script>window.REEL = {{data}};</script>
 <script type="module">
 import * as THREE from "/three.module.js";
 const REEL = window.REEL, HI = REEL.lang === "hi";
 const C = getComputedStyle(document.documentElement);
-const col = (n) => C.getPropertyValue("--" + n).trim();
-const ACC = col("accent"), ACC2 = col("accent2"), BG = col("bg"), PANEL = col("panel"), PATH = col("path"), BAD = col("bad");
-const LIGHT = (() => { const h = BG.replace("#", ""); const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; })();
+const ACC = C.getPropertyValue("--accent").trim(), ACC2 = C.getPropertyValue("--accent2").trim();
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const easeIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
@@ -83,6 +84,7 @@ const accent = (s = "") => esc(s).replace(/\*(.+?)\*/g, '<span class="acc">$1</s
 const plain = (s = "") => String(s).replace(/\*/g, "");
 const hr = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }; // deterministic "random"
 const $ = (q) => document.querySelector(q);
+await document.fonts.load("900 80px Inter"); // signs are drawn into canvases: the font must be there first
 
 // ---------- timeline -------------------------------------------------------------------------
 const pts = REEL.scenes || [];
@@ -99,369 +101,356 @@ for (const s of scenes) {
   const n = plain(s.narration || s.headline || "").split(/\s+/).length;
   s.dur = s.kind === "cta" ? 4.5 : clamp(2.4 + n * 0.32, 3, 9);
 }
+if (scenes.at(-1).dur < 4.5) scenes.at(-1).dur = 4.5; // room for the end card
 let acc = 0; for (const s of scenes) { s.start = acc; acc += s.dur; }
 window.TOTAL = acc; window.STARTS = scenes.map((s) => s.start);
-$("#series").textContent = REEL.series || "";
+$("#series").innerHTML = esc(REEL.series || "DATA STORIES");
 
-// ---------- the world: one place per distinct stop, along a path that climbs up the screen ------
+// ---------- the stops: one per distinct place, along one road ----------------------------------
 const key = (p) => `${p.kind}|${plain(p.label || "").toLowerCase()}`;
 const places = [];
 scenes.forEach((s, i) => {
   if (s.kind === "cta") return;
   const p = placeOf(s) || (i > 0 ? scenes[i - 1]._place : firstPlace);
   let k = places.findIndex((x) => x.key === key(p));
-  if (k < 0) { places.push({ key: key(p), kind: p.kind, label: p.label || "", first: i }); k = places.length - 1; }
+  if (k < 0) { places.push({ key: key(p), kind: String(p.kind).toLowerCase(), label: plain(p.label || ""), first: i }); k = places.length - 1; }
   s._place = places[k]; s._pi = k;
 });
-// iso: screen-up = world (-1, 0, -1), screen-right = world (1, 0, -1)
-const UP = new THREE.Vector3(-1, 0, -1).normalize(), RIGHT = new THREE.Vector3(1, 0, -1).normalize();
-const STEP = 7.2, WIG = [0, 1, -1, 0.6, -0.8, 1, -0.4, 0.9, -1, 0.3, 0.8, -0.7, 0.2, -0.9, 0.7];
-places.forEach((p, k) => { p.pos = UP.clone().multiplyScalar(k * STEP).add(RIGHT.clone().multiplyScalar(WIG[k % WIG.length] * 3.6)); });
+const GAP = 30;                         // road distance between stops
+places.forEach((p, k) => { p.side = k % 2 ? -1 : 1; p.z = -k * GAP; p.pos = new THREE.Vector3(p.side * 10.5, 0, p.z); p.stop = new THREE.Vector3(p.side * 2.2, 0, p.z + 3); });
+const ROAD_END = -(places.length - 1) * GAP - 120;
 
-const canvas = $("#gl");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+// ---------- renderer, sky, fog ------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(1080, 1920, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const GROUND = new THREE.Color(BG).offsetHSL(0, LIGHT ? -0.02 : 0.02, LIGHT ? -0.045 : 0.035);
-scene.background = new THREE.Color(BG);
-const VIEW = 13.5; // world units visible vertically
-const camera = new THREE.OrthographicCamera(-VIEW * 0.5625 / 2, VIEW * 0.5625 / 2, VIEW / 2, -VIEW / 2, -200, 400);
-const CAM_DIR = new THREE.Vector3(1, 1.15, 1).normalize();
-scene.add(new THREE.HemisphereLight(0xffffff, LIGHT ? 0xd9d1c0 : 0x202840, LIGHT ? 1.6 : 1.2));
-const sun = new THREE.DirectionalLight(0xffffff, LIGHT ? 1.7 : 1.4);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
-sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
-scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(42, 1080 / 1920, 0.3, 900);
+const canvasTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+// dusk sky: deep indigo above, violet, then a warm glow at the horizon
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: canvasTex(8, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  [[0, "#0B1233"], [0.34, "#1E2A66"], [0.45, "#4A3F86"], [0.49, "#B5708A"], [0.515, "#F2A06B"], [0.53, "#3A3355"], [1, "#0B0F22"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}) }));
+scene.add(sky);
+scene.fog = new THREE.Fog(new THREE.Color("#3B3561"), 70, 420);
+scene.add(new THREE.HemisphereLight(0x9DB0FF, 0x2A2238, 1.15));
+const moon = new THREE.DirectionalLight(0xC9D4FF, 1.5);
+moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 160 }); moon.shadow.bias = -0.0004; moon.shadow.radius = 4;
+scene.add(moon, moon.target);
+const warm = new THREE.PointLight(0xFFB070, 160, 45, 1.6); scene.add(warm);   // street-lamp light that travels with the shot
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: GROUND, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const grid = new THREE.GridHelper(600, 200, LIGHT ? 0xbdb4a2 : 0x3a4566, LIGHT ? 0xbdb4a2 : 0x3a4566);
-grid.material.transparent = true; grid.material.opacity = LIGHT ? 0.22 : 0.3; grid.position.y = 0.01; scene.add(grid);
-
-// materials
-const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.55, metalness: 0.05, ...o });
-const glow = (c, k = 0.9) => mat(c, { emissive: new THREE.Color(c), emissiveIntensity: k });
+// ---------- materials + shapes -----------------------------------------------------------------
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.6, metalness: 0.05, ...o });
+const glow = (c, k = 1) => mat(c, { emissive: new THREE.Color(c), emissiveIntensity: k });
 const box = (w, h, d, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.castShadow = g.receiveShadow = true; return g; };
-const cyl = (rt, rb, h, m, seg = 32) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.castShadow = g.receiveShadow = true; return g; };
+const cyl = (rt, rb, h, m, seg = 24) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.castShadow = g.receiveShadow = true; return g; };
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
-const PAL = { green: ACC, violet: ACC2, orange: "#FF9F43", blue: "#4EA8FF", pink: "#F25C8A", teal: "#2EC4B6", yellow: "#F7C948", red: "#E5484D", slate: "#5B6478", white: "#F4F2EC" };
+const PAL = { blue: "#2F6BFF", orange: "#FF8A3D", red: "#E5484D", teal: "#14B8A6", yellow: "#FFC53D", pink: "#F25C8A", slate: "#4B5568", white: "#F2F0EA", green: ACC, violet: ACC2 };
 
-// ---------- place library (each about 3 x 3 units) ----------------------------------------------
-const MAKE = {
-  person(c) { const g = new THREE.Group(); g.add(at(cyl(0.55, 0.7, 1.5, mat(c)), 0, 0.75, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), mat("#F2C9A0")), 0, 1.95, 0)); g.children.forEach((m) => (m.castShadow = true)); return g; },
-  phone(c) { const g = new THREE.Group(); const b = box(1.5, 2.8, 0.25, mat("#1B2133")); b.rotation.x = -0.25; g.add(at(b, 0, 1.6, 0)); const s = box(1.3, 2.4, 0.05, glow(c, 0.7)); s.rotation.x = -0.25; g.add(at(s, 0, 1.62, 0.16)); g.userData.screen = s; return g; },
-  laptop(c) { const g = new THREE.Group(); g.add(at(box(2.4, 0.15, 1.6, mat(PAL.slate)), 0, 0.08, 0)); const s = box(2.4, 1.5, 0.1, mat("#1B2133")); s.rotation.x = -0.2; g.add(at(s, 0, 0.85, -0.75)); const sc = box(2.2, 1.3, 0.04, glow(c, 0.6)); sc.rotation.x = -0.2; g.add(at(sc, 0, 0.86, -0.69)); return g; },
-  shop(c) { const g = new THREE.Group(); g.add(at(box(3, 1.9, 2.4, mat(PAL.white)), 0, 0.95, 0)); for (let k = 0; k < 5; k++) g.add(at(box(0.62, 0.35, 2.7, mat(k % 2 ? PAL.white : c)), -1.24 + k * 0.62, 2.15, 0.15)); g.add(at(box(0.9, 1.2, 0.05, mat("#3B4256")), 0, 0.6, 1.22)); g.add(at(box(2.8, 0.5, 0.1, glow(c, 0.25)), 0, 2.6, -1.0)); return g; },
-  kitchen(c) {
-    const g = MAKE.shop(c); g.add(at(cyl(0.3, 0.3, 1.4, mat(PAL.slate)), 0.9, 3.0, -0.6));
-    // smoke puffs from the chimney (moved in render)
-    g.userData.smoke = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.6 })); g.add(at(m, 0.9, 3.9, -0.6)); return m; });
-    return g;
-  },
-  bank(c) { const g = new THREE.Group(); g.add(at(box(3.2, 0.3, 2.6, mat(PAL.white)), 0, 0.15, 0)); for (let k = 0; k < 4; k++) g.add(at(cyl(0.18, 0.18, 1.8, mat(PAL.white)), -1.1 + k * 0.73, 1.2, 0.9)); g.add(at(box(3.0, 1.8, 1.6, mat(c)), 0, 1.2, -0.4)); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 0.9, 4), mat(PAL.white)); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.6); roof.castShadow = true; g.add(at(roof, 0, 2.55, 0)); return g; },
-  server(c) { const g = new THREE.Group(); for (let k = 0; k < 2; k++) { const x = -0.7 + k * 1.4; g.add(at(box(1.1, 2.6, 1.3, mat("#2A3147")), x, 1.3, 0)); for (let j = 0; j < 4; j++) { const led = box(0.8, 0.08, 0.05, glow(c, 1)); led.material = led.material.clone(); g.add(at(led, x, 0.5 + j * 0.55, 0.66)); (g.userData.leds ||= []).push(led); } } return g; },
-  database(c) { const g = new THREE.Group(); for (let k = 0; k < 3; k++) g.add(at(cyl(1.2, 1.2, 0.7, mat(c)), 0, 0.4 + k * 0.82, 0)); for (let k = 0; k < 2; k++) g.add(at(cyl(1.22, 1.22, 0.1, mat(PAL.white)), 0, 0.8 + k * 0.82, 0)); return g; },
-  gate(c) { const g = new THREE.Group(); g.add(at(box(0.5, 2.8, 0.5, mat(c)), -1.3, 1.4, 0)); g.add(at(box(0.5, 2.8, 0.5, mat(c)), 1.3, 1.4, 0)); g.add(at(box(3.2, 0.5, 0.6, mat(c)), 0, 2.9, 0)); return g; },
-  barrier(c) { const g = new THREE.Group(); g.add(at(box(0.8, 1.5, 0.8, mat(PAL.yellow)), -1.4, 0.75, 0)); const arm = new THREE.Group(); for (let k = 0; k < 6; k++) arm.add(at(box(0.5, 0.18, 0.18, mat(k % 2 ? PAL.white : PAL.red)), 0.25 + k * 0.5, 0, 0)); g.add(at(arm, -1.4, 1.3, 0)); g.userData.arm = arm; return g; },
-  globe(c) { const g = new THREE.Group(); g.add(at(box(2.6, 0.5, 2.6, mat(PAL.white)), 0, 0.25, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(1.15, 40, 24), mat(c, { roughness: 0.3 })), 0, 1.75, 0)); const r = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 12, 64), glow(c, 0.8)); r.rotation.x = Math.PI / 2.4; g.add(at(r, 0, 1.75, 0)); g.userData.spin = r; return g; },
-  queue(c) { const g = new THREE.Group(); g.add(at(box(4, 0.3, 1.2, mat(PAL.slate)), 0, 0.15, 0)); const items = new THREE.Group(); for (let k = 0; k < 5; k++) items.add(at(box(0.6, 0.6, 0.6, mat(c)), -1.6 + k * 0.8, 0.6, 0)); g.add(items); g.userData.items = items; return g; },
-  brain(c) { const g = new THREE.Group(); g.add(at(cyl(1.3, 1.5, 0.5, mat(PAL.white)), 0, 0.25, 0)); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), glow(c, 0.45)); b.castShadow = true; g.add(at(b, 0, 1.75, 0)); g.userData.spin = b; return g; },
-  doc(c) { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const p = box(1.8, 0.12, 2.3, mat(k === 3 ? PAL.white : "#E6E1D6")); p.rotation.y = (hr(k) - 0.5) * 0.3; g.add(at(p, 0, 0.1 + k * 0.16, 0)); } g.add(at(box(1.2, 0.02, 0.12, mat(c)), 0, 0.73, -0.5)); g.add(at(box(1.2, 0.02, 0.12, mat(PAL.slate)), 0, 0.73, -0.1)); g.add(at(box(0.8, 0.02, 0.12, mat(PAL.slate)), -0.2, 0.73, 0.3)); return g; },
-  shield(c) { const g = new THREE.Group(); g.add(at(box(2.4, 0.4, 2.4, mat(PAL.white)), 0, 0.2, 0)); const s = box(1.6, 2, 0.4, mat(c)); g.add(at(s, 0, 1.5, 0)); const l = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.12, 12, 32, Math.PI), mat(PAL.white)); g.add(at(l, 0, 1.75, 0.25)); return g; },
-  cloud(c) { const g = new THREE.Group(); [[0, 1.4, 0, 1], [-0.9, 1.1, 0.2, 0.75], [0.9, 1.1, -0.1, 0.8], [0.2, 1.0, 0.7, 0.7]].forEach(([x, y, z, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), mat(c, { roughness: 0.8 })); m.castShadow = true; g.add(at(m, x, y, z)); }); return g; },
-  chart(c) { const g = new THREE.Group(); g.add(at(box(3, 0.2, 1.6, mat(PAL.white)), 0, 0.1, 0)); [1, 1.8, 1.3, 2.6].forEach((h, k) => g.add(at(box(0.5, h, 0.5, mat(k === 3 ? c : PAL.slate)), -1.05 + k * 0.7, 0.2 + h / 2, 0))); return g; },
-  robot(c) { const g = new THREE.Group(); g.add(at(box(1.4, 1.4, 1, mat(c)), 0, 0.9, 0)); g.add(at(box(1.1, 0.9, 0.9, mat(PAL.white)), 0, 2.1, 0)); g.add(at(box(0.16, 0.16, 0.05, glow("#1B2133", 0)), -0.25, 2.15, 0.46)); g.add(at(box(0.16, 0.16, 0.05, glow("#1B2133", 0)), 0.25, 2.15, 0.46)); g.add(at(cyl(0.05, 0.05, 0.5, mat(PAL.slate)), 0, 2.8, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), glow(c)), 0, 3.1, 0)); return g; },
-  warehouse(c) { const g = new THREE.Group(); g.add(at(box(3.2, 1.6, 2.4, mat(PAL.white)), 0, 0.8, 0)); const r = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 32, 1, false, 0, Math.PI), mat(c)); r.rotation.z = Math.PI / 2; r.scale.set(1, 1, 1); r.castShadow = true; g.add(at(r, 0, 1.6, 0)); g.add(at(box(1.2, 1.1, 0.05, mat("#3B4256")), 0, 0.55, 1.22)); return g; },
-  cache(c) { const g = new THREE.Group(); g.add(at(box(2.2, 0.3, 2.2, mat(PAL.white)), 0, 0.15, 0)); for (let k = 0; k < 3; k++) g.add(at(box(1.6, 0.35, 1.6, glow(c, 0.35)), 0, 0.5 + k * 0.45, 0)); return g; },
-  car(c) { const g = new THREE.Group(); g.add(at(box(2.8, 0.7, 1.4, mat(c)), 0, 0.6, 0)); g.add(at(box(1.6, 0.6, 1.3, mat(PAL.white)), -0.2, 1.2, 0)); [[-0.9, 0.7], [0.9, 0.7], [-0.9, -0.7], [0.9, -0.7]].forEach(([x, z]) => { const w = cyl(0.32, 0.32, 0.25, mat("#1B2133")); w.rotation.x = Math.PI / 2; g.add(at(w, x, 0.32, z)); }); return g; },
+// ground: road with lane dashes, kerbs, sidewalks (pavers), grass
+const LEN = -ROAD_END + 160;
+const asphalt = canvasTex(256, 2048, (g, w, h) => {
+  g.fillStyle = "#2B2F3A"; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(255,255,255,${0.02 + hr(k) * 0.04})`; g.fillRect(hr(k * 3) * w, hr(k * 7) * h, 2, 2); }
+  g.fillStyle = "#E9E6DC"; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h);
+  for (let y = 0; y < h; y += 64) { g.fillStyle = "#F2EEE2"; g.fillRect(w / 2 - 3, y, 6, 34); }
+});
+asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.repeat.set(1, LEN / 60);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(9, LEN), mat("#ffffff", { map: asphalt, roughness: 0.85 }));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -LEN / 2 + 80); road.receiveShadow = true; scene.add(road);
+const pavers = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#8C8E98"; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = `hsl(228,6%,${50 + hr(x * 9 + y * 31) * 10}%)`; g.fillRect(x * 32 + 1 + (y % 2) * 16, y * 32 + 1, 30, 30); } });
+pavers.wrapS = pavers.wrapT = THREE.RepeatWrapping; pavers.repeat.set(3, LEN / 10);
+for (const sd of [-1, 1]) {
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(10, LEN), mat("#ffffff", { map: pavers, roughness: 0.9 }));
+  walk.rotation.x = -Math.PI / 2; walk.position.set(sd * 9.5, 0.06, -LEN / 2 + 80); walk.receiveShadow = true; scene.add(walk);
+  // yellow-and-black kerb, in pieces
+  for (let z = 80; z > ROAD_END - 60; z -= 2) scene.add(at(box(0.35, 0.22, 2, mat(Math.round(z / 2) % 2 ? "#FFC53D" : "#1A1D26")), sd * 4.6, 0.11, z));
+}
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat("#1F2B2A", { roughness: 1 }));
+grass.rotation.x = -Math.PI / 2; grass.position.y = -0.01; grass.receiveShadow = true; scene.add(grass);
+
+// street lamps with a warm glow, both sides
+const lampGlow = new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,210,150,1)"); r.addColorStop(0.25, "rgba(255,170,90,.45)"); r.addColorStop(1, "rgba(255,150,80,0)"); g.fillStyle = r; g.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+for (let z = 60, k = 0; z > ROAD_END; z -= 16, k++) for (const sd of [-1, 1]) {
+  const x = sd * 5.4;
+  scene.add(at(cyl(0.09, 0.12, 7.5, mat("#3A3F4D")), x, 3.75, z));
+  scene.add(at(box(1.6, 0.12, 0.12, mat("#3A3F4D")), x - sd * 0.8, 7.45, z));
+  scene.add(at(box(0.6, 0.12, 0.3, glow("#FFD9A0", 2.2)), x - sd * 1.5, 7.38, z));
+  const sp = new THREE.Sprite(lampGlow); sp.scale.set(5, 5, 1); scene.add(at(sp, x - sd * 1.5, 7.2, z));
+}
+// city skyline far away, windows lit at random (deterministic)
+const winTex = (seed, base) => canvasTex(128, 256, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let y = 8; y < h - 8; y += 14) for (let x = 8; x < w - 8; x += 14) { const r = hr(seed * 97 + x * 13 + y * 7); g.fillStyle = r > 0.62 ? (r > 0.9 ? "#FFE7B0" : "#FFC874") : "rgba(255,255,255,.05)"; g.fillRect(x, y, 8, 9); }
+});
+const SKY_TEX = [0, 1, 2, 3].map((k) => winTex(k + 1, "#141A33"));
+for (let k = 0; k < 70; k++) {
+  const ang = (k / 70) * Math.PI * 1.2 - Math.PI * 1.1, r = 230 + hr(k) * 80, h = 18 + hr(k * 5) * 60, w = 12 + hr(k * 3) * 22;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: 0x1A2040, emissive: 0xffffff, emissiveMap: SKY_TEX[k % 4], emissiveIntensity: 0.9, map: SKY_TEX[k % 4] }));
+  b.position.set(Math.cos(ang) * r, h / 2, Math.sin(ang) * r + ROAD_END * 0.45); scene.add(b);
+}
+// trees along the outer edge
+for (let z = 50, k = 0; z > ROAD_END; z -= 9, k++) for (const sd of [-1, 1]) {
+  if (hr(k * 11 + sd) < 0.35) continue;
+  const x = sd * (17 + hr(k * 7 + sd) * 8);
+  scene.add(at(cyl(0.25, 0.3, 2.4, mat("#3B2F2A")), x, 1.2, z));
+  const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + hr(k) * 0.8, 1), mat("#1E3A33", { roughness: 1, flatShading: true })); c.castShadow = true; scene.add(at(c, x, 3.6, z));
+}
+
+// ---------- buildings: one per stop, with a big lit sign ----------------------------------------
+const KIND = {   // building colour + what sits in front of it
+  person: [PAL.teal, "home"], phone: [PAL.teal, "home"], laptop: [PAL.violet, "office"], shop: [PAL.orange, "shop"], kitchen: [PAL.red, "shop"], bank: [PAL.blue, "office"],
+  server: [PAL.blue, "dc"], database: [PAL.pink, "dc"], gate: [PAL.red, "gate"], barrier: [PAL.red, "gate"], globe: [PAL.teal, "office"], queue: [PAL.yellow, "queue"],
+  brain: [PAL.violet, "dc"], doc: [PAL.blue, "office"], shield: [PAL.red, "gate"], cloud: ["#7FA7FF", "dc"], chart: [PAL.green, "office"], robot: [PAL.violet, "dc"],
+  warehouse: [PAL.green, "shop"], cache: [PAL.orange, "dc"], car: [PAL.blue, "gate"],
 };
-const ALIAS = { user: "person", customer: "person", app: "phone", mobile: "phone", computer: "laptop", restaurant: "shop", store: "shop", office: "bank", building: "bank",
+const ALIAS = { user: "person", customer: "person", home: "person", app: "phone", mobile: "phone", computer: "laptop", restaurant: "shop", store: "shop", office: "bank", building: "bank",
   toll: "barrier", checkpoint: "gate", firewall: "gate", api: "gate", internet: "globe", dns: "globe", network: "globe", llm: "brain", ai: "brain", model: "brain", agent: "robot",
   files: "doc", document: "doc", pdf: "doc", list: "doc", security: "shield", lock: "shield", storage: "warehouse", lake: "warehouse", dashboard: "chart", report: "chart",
-  vector: "database", table: "database", db: "database", memory: "cache", redis: "cache", queue_: "queue", pipeline: "queue", vehicle: "car" };
-const COLOR = { person: PAL.teal, phone: ACC, laptop: ACC, shop: PAL.orange, kitchen: PAL.red, bank: PAL.blue, server: PAL.blue, database: PAL.pink, gate: PAL.red, barrier: PAL.red,
-  globe: PAL.teal, queue: PAL.yellow, brain: ACC2, doc: PAL.blue, shield: PAL.red, cloud: "#A9C7FF", chart: ACC, robot: ACC2, warehouse: PAL.green, cache: PAL.orange, car: PAL.blue };
-
-const labelsEl = $("#labels");
+  vector: "database", table: "database", db: "database", memory: "cache", redis: "cache", pipeline: "queue", vehicle: "car" };
+const signTex = (text, color) => canvasTex(1024, 256, (g, w, h) => {
+  g.fillStyle = color; g.beginPath(); g.roundRect(0, 0, w, h, 34); g.fill();
+  g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(0, 0, w, 10);
+  g.fillStyle = "#FFFFFF"; let px = 132; g.font = "900 132px Inter, sans-serif";
+  while (g.measureText(text).width > w - 120 && px > 60) { px -= 6; g.font = `900 ${px}px Inter, sans-serif`; }
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, w / 2, h / 2 + 6);
+});
 for (const p of places) {
-  p.kind = MAKE[p.kind] ? p.kind : ALIAS[String(p.kind).toLowerCase()] || "server";
-  const c = COLOR[p.kind] || ACC;
-  const grp = new THREE.Group();
-  const pad = box(4.2, 0.18, 4.2, mat(LIGHT ? "#FFFFFF" : "#262E48", { roughness: 0.9 }));
-  pad.position.y = 0.09; grp.add(pad);
-  const obj = MAKE[p.kind](c); obj.position.y = 0.18; grp.add(obj);
-  grp.position.copy(p.pos); scene.add(grp);
-  p.grp = grp; p.obj = obj; p.color = c;
-  // remember each part's colour, so a place can be greyed out ("down") and come back
-  obj.traverse((m) => { if (m.isMesh && m.material.color) { m.material = m.material.clone(); m.userData.c0 = m.material.color.clone(); m.userData.e0 = m.material.emissiveIntensity || 0; } });
-  const bb = new THREE.Box3().setFromObject(obj); p.top = bb.max.y + 0.5;
-  if (p.label) { const el = document.createElement("div"); el.className = "lbl"; el.style.setProperty("--c", c); el.textContent = plain(p.label); labelsEl.appendChild(el); p.el = el; }
-}
-
-// path: straight glowing segments from each place to the next, drawn as the traveller goes
-const segs = [];
-for (let k = 1; k < places.length; k++) {
-  const a = places[k - 1].pos, b = places[k].pos, len = a.distanceTo(b);
-  const m = box(0.34, 0.06, 1, glow(PATH, 0.8)); m.castShadow = false;
-  m.position.copy(a).add(b).multiplyScalar(0.5); m.position.y = 0.08;
-  m.lookAt(b.x, 0.08, b.z);
-  scene.add(m); segs.push({ m, a, b, len });
-}
-// traveller: a glowing cube with a 1-word label
-const trav = box(0.9, 0.9, 0.9, glow(PATH, 0.55)); scene.add(trav);
-const travEl = document.createElement("div"); travEl.className = "lbl trav"; travEl.textContent = plain(REEL.traveller || (HI ? "ऑर्डर" : "REQUEST")); labelsEl.appendChild(travEl);
-const halo = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(PATH), transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-halo.rotation.x = -Math.PI / 2; scene.add(halo);
-// a pulse ring and a burst of sparks on the active place at every camera cut, so something happens on each beat
-const pulse = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.35, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(ACC), transparent: true, opacity: 0, side: THREE.DoubleSide }));
-pulse.rotation.x = -Math.PI / 2; scene.add(pulse);
-const sparks = Array.from({ length: 10 }, (_, k) => { const m = box(0.22, 0.22, 0.22, glow(k % 2 ? PATH : ACC, 0.9)); m.castShadow = false; scene.add(m); return m; });
-// tickets: while the story stays at a place, small tickets keep arriving from the previous stop
-const tickets = Array.from({ length: 6 }, () => { const m = box(0.55, 0.08, 0.4, mat(PAL.yellow, { emissive: new THREE.Color(PAL.yellow), emissiveIntensity: 0.25 })); scene.add(m); return m; });
-const GREY = new THREE.Color("#9AA0AC");
-// little data dots running along finished path
-const dots = Array.from({ length: 10 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), glow(PATH, 1.2)); scene.add(d); return d; });
-
-// ---------- overlays -------------------------------------------------------------------------
-const CH = { QUESTION: ACC2, PROBLEM: BAD, WHY: "#F59E0B", SOLUTION: ACC, HOW: ACC, EXAMPLE: ACC2, RECAP: ACC };
-const chColor = (s) => CH[String(s.chapter || "").toUpperCase()] || ACC;
-const ttl = $("#ttl"), kick = $("#kick"), card = $("#card"), board = $("#board"), stamp = $("#stamp"), cta = $("#cta");
-let built = -1;
-function build(i) {
-  built = i; const s = scenes[i], c = chColor(s);
-  const isCta = s.kind === "cta";
-  ttl.className = s.kind === "hook" ? "hook" : "";
-  ttl.innerHTML = isCta ? "" : accent(s.headline || "");
-  const zone = plain(s.zone || s._place?.label || s.chapter || "");
-  kick.style.color = c;
-  kick.innerHTML = s.kind === "point" ? `<i></i>${String((s._pi ?? 0) + 1).padStart(2, "0")} · ${esc(zone.toUpperCase())}` : "";
-  // info card: a term ("THIS IS CALLED ...") and/or 1-2 short lines
-  const lines = (s.lines || []).slice(0, 2).map(plain);
-  const stampy = !!(s.big || s.beat === "big");
-  // a stamp word and a small card fight for the same space: the stamp wins unless the card names a term
-  const showCard = !isCta && s.kind !== "hook" && (s.term || (lines.length && !stampy)) && !["checklist", "versus", "code"].includes(s.beat);
-  card.style.display = showCard ? "block" : "none";
-  if (showCard) {
-    card.style.setProperty("--c", c);
-    card.querySelector(".k").textContent = s.term ? (HI ? "इसे कहते हैं" : "THIS IS CALLED") : zone;
-    card.querySelector(".v").textContent = plain(s.term || lines.shift() || "");
-    card.querySelector(".l").innerHTML = lines.map(esc).join("<br>");
+  p.kind = KIND[p.kind] ? p.kind : ALIAS[p.kind] || "bank";
+  const [c, front] = KIND[p.kind]; p.color = c;
+  const grp = new THREE.Group(); grp.position.copy(p.pos);
+  const H = front === "home" ? 6 : front === "shop" || front === "queue" ? 5.5 : 9 + hr(p.z) * 4, W = 9, D = 8, face = -p.side; // the front faces the road
+  const body = box(W, H, D, mat(front === "home" ? "#E9DCC8" : "#262D45")); body.position.y = H / 2; grp.add(body);
+  // facade with lit windows (the whole front is a window texture)
+  const fac = new THREE.Mesh(new THREE.PlaneGeometry(D - 0.6, H - 1.6), new THREE.MeshStandardMaterial({ map: winTex(p.z + 9, front === "home" ? "#D6C6AE" : "#1B2140"), emissive: 0xffffff, emissiveMap: winTex(p.z + 9, "#000"), emissiveIntensity: front === "home" ? 0.5 : 1 }));
+  fac.rotation.y = face * Math.PI / 2; fac.position.set(face * (W / 2 + 0.02), H / 2 + 0.4, 0); grp.add(fac); p.fac = fac;
+  // coloured band + big sign on the roof edge, facing the road and angled a little toward oncoming traffic
+  grp.add(at(box(W + 0.2, 0.5, D + 0.2, glow(c, 0.5)), 0, H, 0));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 2.1), new THREE.MeshStandardMaterial({ map: signTex((p.label || p.kind).toUpperCase(), c), emissive: 0xffffff, emissiveMap: signTex((p.label || p.kind).toUpperCase(), c), emissiveIntensity: 0.75, transparent: true }));
+  sign.rotation.y = face * Math.PI / 2 + face * 0.35; sign.position.set(face * (W / 2 + 0.6), H + 1.6, 1.5); grp.add(sign); p.sign = sign;
+  grp.add(at(box(0.15, 1.4, 0.15, mat("#3A3F4D")), face * (W / 2 + 0.6), H + 0.6, -1.5), at(box(0.15, 1.4, 0.15, mat("#3A3F4D")), face * (W / 2 + 0.6), H + 0.6, 4.2));
+  // door + a glowing entrance
+  grp.add(at(box(0.2, 2.8, 2.4, glow("#FFE2A8", 0.9)), face * (W / 2 + 0.05), 1.4, -2));
+  // what sits in front, on the sidewalk
+  const f = new THREE.Group(); f.position.set(face * (W / 2 + 2.4), 0, 0); grp.add(f);
+  if (front === "shop" || front === "queue") { for (let k = 0; k < 5; k++) f.add(at(box(1.4, 0.35, 0.8, mat(k % 2 ? PAL.white : c)), 0, H - 1.2, -3.2 + k * 1.6)); }
+  if (front === "queue") { p.items = new THREE.Group(); for (let k = 0; k < 6; k++) p.items.add(at(box(0.9, 0.9, 0.9, mat(PAL.yellow, { emissive: new THREE.Color(PAL.yellow), emissiveIntensity: 0.2 })), 0, 0.75, -4 + k * 1.3)); f.add(at(box(1.4, 0.3, 9, mat("#3A3F4D")), 0, 0.15, 0.4)); f.add(p.items); }
+  if (front === "dc") for (let k = 0; k < 3; k++) { const r = box(1.2, 2.6, 1.2, mat("#1A1F33")); f.add(at(r, 0, 1.3, -2.6 + k * 1.8)); for (let j = 0; j < 4; j++) { const led = box(0.05, 0.08, 0.8, glow(c, 1.3)); led.material = led.material.clone(); f.add(at(led, -face * 0.62, 0.5 + j * 0.55, -2.6 + k * 1.8)); (p.leds ||= []).push(led); } }
+  if (front === "gate") { f.add(at(box(0.8, 1.6, 0.8, mat(PAL.yellow)), 0, 0.8, 0)); p.arm = new THREE.Group(); for (let k = 0; k < 7; k++) p.arm.add(at(box(0.2, 0.2, 0.6, mat(k % 2 ? PAL.white : PAL.red)), 0, 0, -0.3 - k * 0.6)); f.add(at(p.arm, 0, 1.4, 0)); }
+  if (front === "home") { f.add(at(box(1.6, 3.2, 0.25, mat("#11141F")), 0, 1.6, 0)); const scr = box(0.08, 2.8, 1.3, glow(c, 0.9)); f.add(at(scr, -face * 0.15, 1.6, 0)); p.screen = scr; }
+  if (front === "office" && p.kind !== "bank") f.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), glow(c, 0.6)), 0, 1.6, 0));
+  if (p.kind === "kitchen") {
+    grp.add(at(cyl(0.45, 0.45, 2.2, mat(PAL.slate)), 0, H + 1.1, -2.5));
+    p.smoke = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshStandardMaterial({ color: 0xDDDDEE, roughness: 1, transparent: true, opacity: 0.5 })); grp.add(m); return m; });
+    p.smokeAt = new THREE.Vector3(0, H + 2.4, -2.5);
   }
-  // boards: a list, a two-column compare, a code snippet
-  let b = "";
-  if (s.beat === "checklist" && (s.labels || []).length) b = `<div class="h">${esc(plain(s.board_title || s.term || (HI ? "लिस्ट" : "THE LIST")))}</div>` + s.labels.slice(0, 6).map((x, k) => `<div class="row" data-k="${k}"><span class="tick">✓</span>${esc(plain(x))}</div>`).join("");
-  else if (s.beat === "versus" && (s.lines || []).length) {
-    const [l, r] = s.labels?.length >= 2 ? s.labels : [HI ? "पहले" : "Before", HI ? "अब" : "After"];
-    b = `<div class="vs"><div class="h bad">${esc(plain(l))}</div><div class="h ok" style="color:#7CF3C8">${esc(plain(r))}</div>` + s.lines.slice(0, 4).map((x, k) => { const [a, z] = String(x).split("|"); return `<div class="c bad" data-k="${k}">${esc(plain(a || ""))}</div><div class="c ok" data-k="${k}">${esc(plain(z || ""))}</div>`; }).join("") + `</div>`;
-  } else if (s.beat === "code" && s.code) b = `<pre class="mono">${esc(s.code)}</pre>`;
-  board.innerHTML = b; board.style.display = b ? "block" : "none";
-  // big stamp words
-  const big = s.big || (s.beat === "big" ? s.headline : "");
-  stamp.style.top = showCard ? "640px" : "470px";
-  stamp.innerHTML = big && !isCta ? `<div>${esc(plain(big))}${s.big_sub ? `<small>${esc(plain(s.big_sub))}</small>` : ""}</div>` : "";
-  if (s.beat === "big" && !s.big) ttl.innerHTML = "";
-  // final scene
-  cta.style.display = isCta ? "block" : "none";
-  if (isCta) cta.innerHTML = `<div class="h">${accent(s.headline || (HI ? "काम का *लगा*?" : "Found this *useful*?"))}</div>
-    ${s.pill ? `<div class="pill">${esc(s.pill)}</div>` : ""}
-    <div class="chips">${(HI ? ["सेव करो", "दोस्त को भेजो", "फ़ॉलो " + REEL.handle] : ["Save it", "Send to a friend", "Follow " + REEL.handle]).map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
+  grp.traverse((m) => { if (m.isMesh && m.material.color) { m.material = m.material.clone(); m.userData.c0 = m.material.color.clone(); m.userData.e0 = m.material.emissiveIntensity || 0; } });
+  scene.add(grp); p.grp = grp; p.H = H;
+  p.signAt = new THREE.Vector3(p.pos.x + face * (W / 2 + 0.6), H + 1.6, p.z + 1.5);
+  p.mid = new THREE.Vector3(p.pos.x + face * (W / 2), H * 0.45, p.z);
 }
 
-// ---------- karaoke captions -----------------------------------------------------------------
-const capEl = $("#cap");
-function captionWords(s) {
-  if (s._words) return s._words;
-  const phrases = s.phrases?.length ? s.phrases : [{ text: s.narration || "", start: 0, end: s.vDur || 0 }];
-  const words = [];
-  phrases.forEach((ph, pi) => {
-    const ws = String(ph.text).replace(/\[\w+\]/g, "").split(/\s+/).filter(Boolean);
-    const weight = ws.map((w) => w.length + 2 + (/[.,!?;:।]$/.test(w) ? 3 : 0)), total = weight.reduce((a, b) => a + b, 0) || 1;
-    let a = 0; ws.forEach((w, j) => { words.push({ w, at: ph.start + (a / total) * (ph.end - ph.start), pi, j }); a += weight[j]; });
-  });
-  let g = -1; words.forEach((x, k) => { if (k === 0 || x.pi !== words[k - 1].pi || x.j % 5 === 0) g++; x.g = g; });
-  return (s._words = words);
+// ---------- the traveller: a small white van with a glowing parcel --------------------------------
+function makeVan(paint = "#F4F3EF") {
+  const v = new THREE.Group();
+  v.add(at(box(1.9, 0.9, 4.2, mat(paint, { roughness: 0.35, metalness: 0.2 })), 0, 0.75, 0));
+  v.add(at(box(1.8, 0.8, 2.4, mat(paint, { roughness: 0.35, metalness: 0.2 })), 0, 1.55, 0.35));
+  v.add(at(box(1.72, 0.62, 0.05, mat("#1B2133", { roughness: 0.1, metalness: 0.6 })), 0, 1.6, -0.87));
+  for (const x of [-0.7, 0.7]) { v.add(at(box(0.4, 0.18, 0.05, glow("#FFF6D8", 3)), x, 0.85, -2.11)); v.add(at(box(0.4, 0.16, 0.05, glow("#FF3B3B", 2)), x, 0.95, 2.11)); }
+  for (const [x, z] of [[-0.95, -1.3], [0.95, -1.3], [-0.95, 1.3], [0.95, 1.3]]) { const w = cyl(0.38, 0.38, 0.3, mat("#11131A")); w.rotation.z = Math.PI / 2; v.add(at(w, x, 0.38, z)); }
+  return v;
 }
-function captions(s, lt) {
-  const vs = s.vStart || 0, vd = s.vDur || 0;
-  if (!s.narration || !vd) { capEl.innerHTML = ""; return; }
-  const ws = captionWords(s), now = lt - vs;
-  if (now < -0.1 || now > vd + 0.4 || !ws.length) { capEl.innerHTML = ""; return; }
-  const cur = Math.max(0, ws.findLastIndex((x) => x.at <= now));
-  capEl.innerHTML = ws.filter((x) => x.g === ws[cur].g).map((x) => { const k = ws.indexOf(x); return `<span class="${k === cur ? "on" : k < cur ? "said" : ""}">${esc(x.w)}</span>`; }).join("");
-}
+const van = makeVan(); scene.add(van);
+const parcel = box(0.9, 0.7, 0.9, glow("#FF8A3D", 0.7)); van.add(at(parcel, 0, 2.3, 0.4));
+const beam = new THREE.SpotLight(0xFFF1D0, 60, 40, 0.5, 0.6, 1.4); van.add(at(beam, 0, 0.9, -2.2)); beam.target.position.set(0, 0, -14); van.add(beam.target);
+$("#trav").textContent = plain(REEL.traveller || (HI ? "ऑर्डर" : "ORDER"));
+// other cars: a few parked, and a queue that shows up when a stop is "busy"
+const queueCars = Array.from({ length: 5 }, (_, k) => { const c = makeVan(["#7E8798", "#4A6FA5", "#C9C3B6", "#8F3B3B", "#3B5B4A"][k]); c.visible = false; scene.add(c); return c; });
+// tickets flying in from the previous stop while we stay at one
+const tickets = Array.from({ length: 6 }, () => { const m = box(1.1, 0.06, 0.75, mat("#FBFAF6", { emissive: new THREE.Color("#FFFFFF"), emissiveIntensity: 0.25 })); m.castShadow = false; scene.add(m); return m; });
+const sparks = Array.from({ length: 12 }, (_, k) => { const m = box(0.3, 0.3, 0.3, glow(k % 2 ? "#FF8A3D" : ACC, 1.4)); m.castShadow = false; scene.add(m); return m; });
+const GREY = new THREE.Color("#5A6070");
 
-// ---------- camera + motion --------------------------------------------------------------------
-const MOVE = 1.3; // seconds the traveller takes to reach a new place
-const v3 = new THREE.Vector3(), tgt = new THREE.Vector3();
-function travellerAt(t) {
-  // where the traveller is at time t: at the scene's place, gliding from the previous place first
-  const i = Math.max(0, scenes.findIndex((s) => t >= s.start && t < s.start + s.dur));
-  const s = scenes[i];
-  if (s.kind === "cta") return { pos: places[places.length - 1].pos.clone(), i, moving: 0, from: places.length - 1, to: places.length - 1, k: 1 };
+// ---------- where the van is ------------------------------------------------------------------
+const MOVE = 2.2; // seconds of driving between stops
+function vanAt(t) {
+  const i = Math.max(0, scenes.findIndex((s) => t >= s.start && t < s.start + s.dur)), s = scenes[i];
+  if (s.kind === "cta") { const L = places.at(-1); return { pos: L.stop.clone(), i, from: places.length - 1, to: places.length - 1, k: 1, moving: 0, side: L.side }; }
   const to = s._pi, prev = i > 0 && scenes[i - 1]._pi != null ? scenes[i - 1]._pi : to;
-  const k = to === prev ? 1 : easeIO((t - s.start) / MOVE);
-  return { pos: places[prev].pos.clone().lerp(places[to].pos, k), i, moving: to === prev ? 0 : 1 - Math.abs(2 * k - 1), from: prev, to, k };
+  if (s.kind === "hook" || to === prev) {
+    // the hook: the van rolls up to the first stop
+    const k = s.kind === "hook" ? easeOut((t - s.start) / Math.min(s.dur, 3)) : 1;
+    const p = places[to].stop.clone(); p.z += (1 - k) * 22;
+    return { pos: p, i, from: to, to, k: 1, moving: s.kind === "hook" ? 1 - k : 0, side: places[to].side };
+  }
+  const k = easeIO((t - s.start) / MOVE), a = places[prev].stop, b = places[to].stop;
+  // drive: change lane early, then go straight
+  const lane = easeIO(k * 1.6), pos = new THREE.Vector3(lerp(a.x, b.x, lane), 0, lerp(a.z, b.z, k));
+  return { pos, i, from: prev, to, k, moving: Math.sin(Math.PI * k), side: places[to].side };
 }
-// Shots: the camera changes angle on every spoken phrase (about every 2-3 s), like an edited film:
-// a quick glide to a new angle, then a slow push-in until the next cut.
-const SHOTS = {
-  wide: { zoom: 1, az: 0, el: 1, focus: 0 }, close: { zoom: 1.45, az: 0.12, el: 1, focus: 0 },
-  orbitL: { zoom: 1.22, az: -0.5, el: 0.9, focus: 0 }, orbitR: { zoom: 1.28, az: 0.55, el: 1.05, focus: 0 },
-  trav: { zoom: 1.6, az: 0.3, el: 0.8, focus: 1 }, high: { zoom: 1.08, az: -0.22, el: 1.9, focus: 0 }, low: { zoom: 1.45, az: -0.32, el: 0.55, focus: 0 },
+
+// ---------- shots: a new one on every spoken phrase (~every 2-3 s) ---------------------------------
+// Each shot is a camera spot + a look-at spot, relative to the van (V), the stop's building (B) and its sign (S).
+const SH = {
+  chase:  (v, p) => [v.clone().add(new THREE.Vector3(-0.6 * p.side, 5.2, 15)), v.clone().add(new THREE.Vector3(p.side * 1.5, 1.2, -12))],
+  aerial: (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 10, 26, 18)), v.clone().add(new THREE.Vector3(p.side * 4, 0, -6))],
+  side:   (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 7, 2.4, 15)), p.mid.clone().add(new THREE.Vector3(0, 1, -2))],
+  front:  (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 2.5, 3, -17)), v.clone().add(new THREE.Vector3(p.side * 2, 2, 0))],
+  sign:   (v, p) => [p.signAt.clone().add(new THREE.Vector3(-p.side * 17, -1.2, 15)), p.signAt.clone().add(new THREE.Vector3(0, -2.2, 0))],
+  wide:   (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 15, 10, 36)), v.clone().add(new THREE.Vector3(p.side * 4, 3, -12))],
+  approach:(v, p) => [p.stop.clone().add(new THREE.Vector3(-p.side * 3.5, 1.6, -10)), v.clone().add(new THREE.Vector3(0, 1.2, 0))],
+  low:    (v, p) => [v.clone().add(new THREE.Vector3(-p.side * 3, 0.7, 9)), p.signAt.clone().add(new THREE.Vector3(0, -1, 0))],
 };
-const ORDER = ["close", "orbitL", "trav", "orbitR", "low", "high", "wide"];
-const CUTS = []; // [{ t, shot, scene, glide }]
+const ORDER = ["side", "aerial", "sign", "front", "wide", "low", "chase"];
+const CUTS = [];
 {
-  let n = 0, prev = "wide";
+  let n = 0, prev = "";
   const pick = () => { let k = Math.floor(hr(n++ * 3.7 + 1) * ORDER.length), x = ORDER[k]; if (x === prev) x = ORDER[(k + 1) % ORDER.length]; return (prev = x); };
   scenes.forEach((s, i) => {
-    if (s.kind === "cta") return;
-    const arriving = i > 0 && scenes[i - 1]._pi !== s._pi;
-    CUTS.push({ t: s.start, shot: arriving ? (prev = "wide") : pick(), scene: i, glide: arriving ? MOVE : 0.5 });
-    let last = s.start + (arriving ? MOVE : 0);
-    const end = s.start + s.dur - 0.9;
-    const at = (s.phrases || []).slice(1).map((ph) => s.start + (s.vStart || 0) + ph.start);
-    for (let x = last + 2.6; x < end; x += 2.6) at.push(x); // no phrases (or long ones): a cut every 2.6 s at least
-    at.sort((a, b) => a - b).forEach((x) => { if (x - last >= 1.7 && x < end) { CUTS.push({ t: x, shot: pick(), scene: i, glide: 0.5 }); last = x; } });
+    if (s.kind === "cta") { CUTS.push({ t: s.start, shot: "end", scene: i }); return; }
+    const driving = i > 0 && scenes[i - 1]._pi !== s._pi;
+    CUTS.push({ t: s.start, shot: s.kind === "hook" ? (prev = "approach") : driving ? (prev = "chase") : pick(), scene: i });
+    let last = s.start + (driving ? MOVE : 0);
+    const end = s.start + s.dur - 0.9, at = (s.phrases || []).slice(1).map((ph) => s.start + (s.vStart || 0) + ph.start);
+    for (let x = last + 2.6; x < end; x += 2.6) at.push(x);
+    at.sort((a, b) => a - b).forEach((x) => { if (x - last >= 1.8 && x < end) { CUTS.push({ t: x, shot: pick(), scene: i }); last = x; } });
   });
-  // keep only the extra cuts that leave 1.7 s between cuts (phrase cuts and filler cuts can bunch up)
-  for (let k = CUTS.length - 1; k > 0; k--) if (CUTS[k].t - CUTS[k - 1].t < 1.7 && CUTS[k].scene === CUTS[k - 1].scene) CUTS.splice(k, 1);
 }
 const cutAt = (t) => { let k = 0; while (k + 1 < CUTS.length && CUTS[k + 1].t <= t) k++; return k; };
-const CAM0 = new THREE.Vector3(1, 1.15, 1);
-const camDir = (sh) => new THREE.Vector3(CAM0.x, CAM0.y * sh.el, CAM0.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), sh.az).normalize();
-const project = (p) => { v3.copy(p).project(camera); return [(v3.x * 0.5 + 0.5) * 1080, (-v3.y * 0.5 + 0.5) * 1920]; };
+const v3 = new THREE.Vector3();
+const project = (p) => { v3.copy(p).project(camera); return [(v3.x * 0.5 + 0.5) * 1080, (-v3.y * 0.5 + 0.5) * 1920, v3.z < 1]; };
+
+// ---------- overlays -------------------------------------------------------------------------
+const low = $("#low"), pill = $("#pill"), card = $("#card"), board = $("#board"), end = $("#end"), trav = $("#trav");
+let built = -1;
+function build(i) {
+  built = i; const s = scenes[i], isEnd = s.kind === "cta";
+  // lower third: the term when one is named, otherwise the headline
+  low.querySelector(".k").textContent = isEnd ? "" : s.term ? (HI ? "इसे कहते हैं" : "This is called") : plain(s.zone || "");
+  const h = low.querySelector(".h"); h.innerHTML = isEnd ? "" : s.term ? `<span class="acc">${esc(plain(s.term))}</span>` : accent(s.headline || "");
+  h.className = "h" + (plain(s.term || s.headline || "").length > 16 ? " long" : "");
+  low.querySelector(".s").textContent = s.term ? plain(s.headline || "") : "";
+  // black sign chip
+  const big = s.big || (s.beat === "big" ? plain(s.headline) : "");
+  pill.innerHTML = big && !isEnd ? `${esc(plain(big))}${s.big_sub ? `<small>${esc(plain(s.big_sub))}</small>` : ""}` : "";
+  // white card: the record / ticket with 1-2 short lines
+  const lines = (s.lines || []).map(plain).filter(Boolean).slice(0, 2);
+  const list = ["checklist", "versus", "code"].includes(s.beat);
+  card.innerHTML = !isEnd && !list && lines.length
+    ? `<div class="k"><b>${esc((s.term || s.zone || s._place?.label || "").toUpperCase())}</b><span>${esc(plain(REEL.traveller || ""))}</span></div>` + lines.map((l, k) => { const [a, b] = l.includes(":") ? l.split(/:(.+)/) : [k ? "then" : "step", l]; return `<div class="row"><i>${esc(a)}</i><b>${esc(b)}</b></div>`; }).join("")
+    : "";
+  // dark board: a list, a compare, a code snippet
+  let b = "";
+  if (s.beat === "checklist" && (s.labels || []).length) b = `<div class="h">${esc(plain(s.board_title || s.term || (HI ? "लिस्ट" : "The list")))}</div><div class="sub">${esc(plain(s.headline || ""))}</div>` + s.labels.slice(0, 6).map((x, k) => `<div class="row" data-k="${k}">${esc(plain(x))}</div>`).join("");
+  else if (s.beat === "versus" && (s.lines || []).length) {
+    const [l, r] = s.labels?.length >= 2 ? s.labels : [HI ? "पहले" : "Before", HI ? "अब" : "After"];
+    b = `<div class="vs"><div class="h bad">${esc(plain(l))}</div><div class="h ok">${esc(plain(r))}</div>` + s.lines.slice(0, 4).map((x, k) => { const [a, z] = String(x).split("|"); return `<div class="c bad" data-k="${k}">${esc(plain(a || ""))}</div><div class="c ok" data-k="${k}">${esc(plain(z || ""))}</div>`; }).join("") + `</div>`;
+  } else if (s.beat === "code" && s.code) b = `<pre class="mono">${esc(s.code)}</pre>`;
+  board.innerHTML = b;
+  end.style.display = isEnd ? "block" : "none";
+  if (isEnd) end.innerHTML = `<div class="h">${esc(HI ? "यह है " : "This is ")}${esc(REEL.handle || "@datawithanki")}</div><div class="s">${esc(HI ? "डेटा और AI, एक कहानी में।" : "Data & AI, one story at a time.")}</div>
+    ${s.pill ? `<div class="pill">${esc(s.pill)}</div>` : ""}
+    <div class="chips">${(HI ? ["सेव करो", "दोस्त को भेजो", "फ़ॉलो करो"] : ["Save it", "Send to a friend", "Follow"]).map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
+}
+const place = (el, p, dx = 0, dy = 0) => { const [x, y, ok] = project(p); el.style.left = clamp(x + dx, 260, 820) + "px"; el.style.top = clamp(y + dy, 330, 1250) + "px"; return ok; };
 
 function render(t) {
   t = clamp(t, 0, TOTAL - 1e-6);
-  const tr = travellerAt(t), i = tr.i, s = scenes[i], lt = t - s.start;
+  const vp = vanAt(t), i = vp.i, s = scenes[i], lt = t - s.start, isEnd = s.kind === "cta";
   if (built !== i) build(i);
-  const isCta = s.kind === "cta";
-  // camera: the current shot (blended from the previous one during the glide), following the traveller
-  const ck = cutAt(t), cut = CUTS[ck], sh = SHOTS[cut.shot], ps = SHOTS[(CUTS[ck - 1] || cut).shot];
-  const age = t - cut.t, g = easeIO(age / cut.glide);
-  const travPos = tr.pos.clone().add(RIGHT.clone().multiplyScalar(1.9));
-  const look = travellerAt(Math.max(0, t - 0.35)).pos.lerp(tr.pos, 0.5).lerp(travPos, lerp(ps.focus, sh.focus, g) * 0.8);
-  let zoom = lerp(ps.zoom, sh.zoom, g) * (1 + 0.03 * clamp(age - cut.glide, 0, 3)); // slow push-in after the glide
-  const dir = camDir(ps).lerp(camDir(sh), g).normalize();
-  if (isCta) {
-    const box3 = new THREE.Box3(); places.forEach((p) => box3.expandByPoint(p.pos));
-    const ctr = box3.getCenter(new THREE.Vector3()), size = box3.getSize(new THREE.Vector3()).length();
-    const k = easeIO(lt / 2.2);
-    look.lerp(ctr, k);
-    zoom = lerp(zoom, Math.min(1, VIEW / (size * 1.25 + 6)), k);
+  const P = places[vp.to];
+  // the van: drives, bobs a little, faces down the road
+  van.position.copy(vp.pos); van.position.y = 0.02 + 0.03 * Math.sin(t * 9) * vp.moving;
+  van.rotation.y = vp.moving ? (places[vp.to].stop.x - places[vp.from].stop.x) * -0.05 * Math.sin(Math.PI * clamp(vp.k * 1.6)) : 0;
+  parcel.rotation.y = t * 0.8; parcel.position.y = 2.3 + 0.08 * Math.sin(t * 3);
+
+  // camera: the current shot, a slow move inside it; the end pulls up into the sky over the whole road
+  const ck = cutAt(t), cut = CUTS[ck], age = t - cut.t;
+  let cam, look;
+  if (cut.shot === "end") {
+    const k = easeIO(lt / 3.2), L = places.at(-1), mid = new THREE.Vector3(0, 0, (places[0].z + L.z) / 2);
+    const [c0, l0] = SH.aerial(L.stop, L);
+    cam = c0.lerp(new THREE.Vector3(-30, 70, mid.z + 90), k); look = l0.lerp(mid.clone().add(new THREE.Vector3(0, 0, -20)), k);
+  } else {
+    [cam, look] = SH[cut.shot](van.position, P);
+    const drift = clamp(age / 3.5);   // slow push-in toward what we look at, and a slight slide sideways
+    cam.lerp(look, 0.1 * drift).add(new THREE.Vector3(P.side * 0.6 * drift, 0, 0));
   }
-  if (isCta) dir.lerp(CAM_DIR, easeIO(lt / 2.2)).normalize();
-  // keep the place in the lower-middle of the screen (headline + card live at the top)
-  tgt.copy(look);
-  camera.position.copy(tgt).addScaledVector(dir, 60);
-  camera.lookAt(tgt); camera.updateMatrixWorld();
-  const screenUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-  const lift = isCta ? 0 : 2.6 / zoom;
-  camera.position.addScaledVector(screenUp, lift); tgt.addScaledVector(screenUp, lift);
-  camera.zoom = zoom; camera.updateProjectionMatrix();
-  sun.position.copy(tgt).add(new THREE.Vector3(8, 22, 12)); sun.target.position.copy(tgt);
+  camera.position.copy(cam); camera.lookAt(look);
+  camera.fov = cut.shot === "sign" ? 36 : 42; camera.updateProjectionMatrix();
+  moon.position.copy(van.position).add(new THREE.Vector3(-25, 40, 18)); moon.target.position.copy(van.position);
+  warm.position.copy(van.position).add(new THREE.Vector3(-P.side * 3, 7, -2));
 
   // places: pop up the first time the story reaches them, then stay
   places.forEach((p, k) => {
-    const st = scenes[p.first].start + (p.first === 0 ? 0.15 : MOVE * 0.75);
-    const a = clamp((t - st) / 0.7);
-    const sc = a <= 0 ? 0.0001 : easeBack(a);
-    const hit = tr.to === k && !isCta && age < 0.4 && cut.glide < 1 ? Math.sin(Math.PI * age / 0.4) * 0.07 : 0; // little bounce on each cut
-    p.grp.scale.set(sc * (1 + hit), sc * (1 - hit * 0.6), sc * (1 + hit)); p.grp.visible = a > 0;
-    const u = p.obj.userData;
-    // state of the place in this scene: "down" = greyed out and flickering, "busy" = shaking
-    const state = tr.to === k && !isCta ? (s.place && s.place.state) || "" : "";
-    const dim = state === "down" ? clamp((lt - 0.3) / 0.6) * (hr(Math.floor(t * 9)) > 0.85 ? 0.6 : 1) : 0;
-    p.obj.traverse((m) => { if (m.userData.c0) { m.material.color.copy(m.userData.c0).lerp(GREY, dim * 0.85); if ("emissiveIntensity" in m.material) m.material.emissiveIntensity = m.userData.e0 * (1 - dim); } });
-    p.obj.rotation.z = state === "busy" ? Math.sin(t * 38) * 0.025 : 0;
-    p.obj.position.x = state === "busy" ? Math.sin(t * 31) * 0.05 : 0;
-    if (u.smoke) u.smoke.forEach((m, j) => { const f = (t * 0.45 + j / 4) % 1; m.position.set(0.9 + 0.3 * Math.sin(f * 5 + j), 3.9 + f * 2.4, -0.6); m.scale.setScalar(0.5 + f * 1.3); m.material.opacity = 0.55 * (1 - f) * Math.min(1, f * 6); });
-    if (u.screen) u.screen.material.emissiveIntensity = 0.55 + 0.35 * Math.max(0, Math.sin(t * 3.2));
-    if (u.leds) u.leds.forEach((m, j) => (m.material.emissiveIntensity = hr(j * 13 + Math.floor(t * 5)) > 0.35 ? 1.1 : 0.15));
-    if (p.obj.userData.spin) p.obj.userData.spin.rotation.y = t * 0.8;
-    if (p.obj.userData.items) p.obj.userData.items.position.x = ((t * 0.6) % 0.8) - 0.4;
-    if (p.obj.userData.arm) { const here = tr.to === k && s.kind !== "hook" ? clamp((lt - MOVE) / 0.5) : 0; p.obj.userData.arm.rotation.z = here * 1.3; }
-    const active = tr.to === k && !isCta;
-    if (p.el) {
-      const [x, y] = project(p.pos.clone().setY(p.top * sc));
-      p.el.style.left = x + "px"; p.el.style.top = y + "px";
-      // only the place we're at is labelled (old labels float in odd spots on close shots); all of them on the final zoom-out
-      p.el.style.opacity = a <= 0 ? 0 : easeOut(a) * (active ? 1 : isCta ? easeOut((lt - 1) / 0.6) : 0);
-      p.el.style.transform = `translate(-50%,-100%) scale(${active ? 1 : 0.86})`;
-    }
+    const st = scenes[p.first].start + (p.first === 0 ? 0 : MOVE * 0.35), a = clamp((t - st) / 0.8);
+    const here = vp.to === k && !isEnd, beat = here && age < 0.45 ? Math.sin(Math.PI * age / 0.45) * 0.04 : 0;
+    const sy = a <= 0 ? 0.0001 : easeBack(a);
+    p.grp.scale.set(1 + beat, sy * (1 - beat * 0.5), 1 + beat); p.grp.visible = a > 0;
+    const state = here ? (s.place && s.place.state) || "" : "";
+    const dim = state === "down" ? clamp((lt - 0.4) / 0.6) * (hr(Math.floor(t * 9)) > 0.86 ? 0.55 : 1) : 0;
+    p.grp.traverse((m) => { if (m.userData.c0) { m.material.color.copy(m.userData.c0).lerp(GREY, dim * 0.7); if ("emissiveIntensity" in m.material) m.material.emissiveIntensity = m.userData.e0 * (1 - dim * 0.92); } });
+    if (p.smoke) p.smoke.forEach((m, j) => { const f = (t * 0.4 + j / 5) % 1, on = dim < 0.5; m.position.copy(p.smokeAt).add(new THREE.Vector3(0.5 * Math.sin(f * 5 + j), f * 4, f * 1.2)); m.scale.setScalar(0.6 + f * 1.8); m.material.opacity = on ? 0.45 * (1 - f) * Math.min(1, f * 6) : 0; });
+    if (p.leds) p.leds.forEach((m, j) => (m.material.emissiveIntensity = dim ? 0.05 : hr(j * 13 + Math.floor(t * 5)) > 0.35 ? 1.4 : 0.15));
+    if (p.screen) p.screen.material.emissiveIntensity = (0.7 + 0.5 * Math.max(0, Math.sin(t * 3.2))) * (1 - dim);
+    if (p.items) p.items.position.z = state === "down" ? 0 : ((t * 0.9) % 1.3);
+    if (p.arm) p.arm.rotation.x = here && s.kind !== "hook" ? -1.35 * clamp((lt - MOVE * 0.8) / 0.5) : 0;
   });
-  // path: each segment grows as the traveller passes it
-  segs.forEach((g, k) => {
-    let f = 0;
-    if (tr.to > k + 1 || tr.from > k + 1 || isCta) f = 1;
-    else if (tr.to === k + 1 && tr.from === k) f = tr.k;
-    else if (tr.from === k + 1 && tr.to === k + 1) f = 1;
-    g.m.visible = f > 0.001;
-    g.m.scale.set(1, 1, Math.max(0.001, g.len * f));
-    g.m.position.copy(g.a).lerp(g.b, f / 2); g.m.position.y = 0.08;
-  });
-  // the beat: pulse ring + sparks on the active place right after each cut
+  // busy: a line of cars stuck behind the van
+  queueCars.forEach((c, j) => { const busy = !isEnd && (s.place && s.place.state) === "busy" && vp.from === vp.to; c.visible = busy; if (busy) { c.position.copy(P.stop).add(new THREE.Vector3(0, 0, 6 + j * 5.2)); c.position.x += (hr(j) - 0.5) * 0.4; } });
+  // tickets from the previous stop while we stay at one (they pile up at the door if the stop is down)
   {
-    const ap = !isCta && s._place ? s._place : null, fresh = cut.glide < 1 ? age : age - MOVE;
-    pulse.visible = !!ap && fresh >= 0 && fresh < 0.9;
-    if (pulse.visible) { pulse.position.copy(ap.pos).setY(0.22); pulse.scale.setScalar(1 + fresh * 1.6); pulse.material.opacity = 0.55 * (1 - fresh / 0.9); }
-    sparks.forEach((m, j) => {
-      const on = !!ap && fresh >= 0 && fresh < 0.95;
-      m.visible = on; if (!on) return;
-      const ang = hr(j + ck * 11) * Math.PI * 2, sp = 1.6 + hr(j * 7 + ck) * 1.6, up = 4 + hr(j * 3 + ck * 5) * 2.5;
-      m.position.set(ap.pos.x + Math.cos(ang) * sp * fresh, ap.top + up * fresh - 7 * fresh * fresh, ap.pos.z + Math.sin(ang) * sp * fresh);
-      m.rotation.set(fresh * 6 + j, fresh * 4, 0); m.scale.setScalar(1 - fresh);
-    });
-  }
-  {
-    // tickets from the previous stop to this one while we stay here (not while the traveller is still on its way)
-    const here = !isCta && s._pi != null ? places[s._pi] : null, from = here && s._pi > 0 ? places[s._pi - 1] : null;
-    const stay = here && tr.from === tr.to && s.kind !== "hook";
-    const paused = (s.place && s.place.state) === "down"; // a stopped place: tickets pile up at the door instead
+    const from = vp.to > 0 ? places[vp.to - 1] : null, stay = !isEnd && s.kind !== "hook" && vp.from === vp.to && from, down = (s.place && s.place.state) === "down";
     tickets.forEach((m, j) => {
-      m.visible = !!(stay && from);
-      if (!m.visible) return;
-      const f = (t * 0.32 + j / tickets.length) % 1, k2 = paused ? Math.min(f, 0.78 - j * 0.02) : f;
-      m.position.copy(from.pos).lerp(here.pos, k2); m.position.y = 0.35 + Math.sin(Math.PI * k2) * 1.6 + (paused ? j * 0.1 * (f > 0.78 - j * 0.02) : 0);
-      m.rotation.y = k2 * 4 + j; m.scale.setScalar(paused ? 1 : Math.min(1, (1 - f) * 6, f * 8));
+      m.visible = !!stay; if (!stay) return;
+      const f = (t * 0.28 + j / tickets.length) % 1, k = down ? Math.min(f, 0.8 - j * 0.03) : f;
+      m.position.copy(from.mid).lerp(P.mid, k); m.position.y = 2 + Math.sin(Math.PI * k) * 6 + (down && f > 0.8 - j * 0.03 ? -1.6 + j * 0.12 : 0);
+      m.rotation.set(Math.sin(f * 7 + j) * 0.5, f * 6 + j, 0); m.scale.setScalar(down ? 1 : Math.min(1, (1 - f) * 6, f * 8));
     });
   }
-  const done = segs.filter((g) => g.m.visible && g.m.scale.z >= g.len - 1e-3);
-  dots.forEach((d, k) => {
-    if (!done.length) { d.visible = false; return; }
-    const g = done[k % done.length], f = (t * 0.35 + hr(k)) % 1;
-    d.visible = true; d.position.copy(g.a).lerp(g.b, f); d.position.y = 0.25;
+  // a burst of sparks off the sign on each cut
+  sparks.forEach((m, j) => {
+    const on = !isEnd && age < 0.9 && cut.shot !== "chase" && cut.shot !== "approach"; m.visible = on; if (!on) return;
+    const ang = hr(j + ck * 11) * Math.PI * 2, sp = 2 + hr(j * 7 + ck) * 2.5, up = 5 + hr(j * 3 + ck * 5) * 3;
+    m.position.set(P.signAt.x + Math.cos(ang) * sp * age, P.signAt.y + up * age - 9 * age * age, P.signAt.z + Math.sin(ang) * sp * age);
+    m.rotation.set(age * 6 + j, age * 4, 0); m.scale.setScalar(1 - age);
   });
-  // traveller: hops a little while moving, bobs gently when it has arrived
-  const hop = tr.moving * 1.1 + 0.08 * Math.sin(t * 3);
-  trav.position.copy(tr.pos).add(RIGHT.clone().multiplyScalar(1.9)); trav.position.y = 0.6 + hop;
-  trav.rotation.y = t * 0.9; trav.visible = !isCta || lt < 1.2;
-  halo.position.copy(trav.position).setY(0.06); halo.scale.setScalar(1 + 0.15 * Math.sin(t * 4)); halo.visible = trav.visible;
-  { const [x, y] = project(trav.position.clone().setY(trav.position.y + 0.55)); travEl.style.left = x + "px"; travEl.style.top = y + "px"; travEl.style.opacity = trav.visible ? 1 : 0; }
   renderer.render(scene, camera);
 
-  // text: quick fade + lift on each scene
-  const inP = easeOut(lt / 0.35), out = i < scenes.length - 1 ? clamp((lt - (s.dur - 0.25)) / 0.25) : 0;
-  const titleNew = i === 0 || (scenes[i - 1].headline !== s.headline);
-  for (const el of [ttl, kick]) { el.style.opacity = titleNew ? inP * (1 - out * 0.0) : 1; el.style.transform = titleNew ? `translateY(${(1 - inP) * 24}px)` : ""; }
-  if (card.style.display !== "none") { const p = (lt - 0.35) / 0.4; card.style.opacity = easeOut(p) * (1 - out); card.style.transform = `translateY(${(1 - easeBack(p)) * 30}px)`; }
+  // ---- text ----
+  const inP = easeOut(lt / 0.35), out = i < scenes.length - 1 ? clamp((lt - (s.dur - 0.2)) / 0.2) : 0;
+  const newText = i === 0 || scenes[i - 1].headline !== s.headline || scenes[i - 1].term !== s.term;
+  low.style.opacity = isEnd ? 0 : (newText ? inP : 1) * (1 - out);
+  low.style.transform = `translateY(${newText ? (1 - easeBack(lt / 0.45)) * 40 : 0}px)`;
+  // the van's tag
+  { const ok = project(van.position.clone().add(new THREE.Vector3(0, 3.1, 0.4)))[2]; place(trav, van.position.clone().add(new THREE.Vector3(0, 3.1, 0.4))); trav.style.opacity = !isEnd && ok ? 1 : 0; }
+  // sign chip: pops in over the building, holds ~2 s, leaves
+  if (pill.innerHTML) {
+    const st = s.kind === "hook" ? 0.8 : Math.max(0.5, (s.vStart || 0) + Math.min(1.4, (s.vDur || s.dur) * 0.25));
+    const p = (lt - st) / 0.3, gone = clamp((lt - st - 2.2) / 0.3);
+    place(pill, P.signAt.clone().add(new THREE.Vector3(0, 3.2, 0)));
+    pill.style.opacity = easeOut(p) * (1 - gone) * (1 - out);
+    pill.style.transform = `translate(-50%,-100%) scale(${p <= 0 ? 0.6 : lerp(0.6, 1, easeBack(p))})`;
+  } else pill.style.opacity = 0;
+  if (card.innerHTML) {
+    const p = (lt - 0.6) / 0.45; place(card, P.mid.clone().add(new THREE.Vector3(0, 2.5, 4)), -P.side * 40, -260);
+    card.style.opacity = easeOut(p) * (1 - out);
+    card.style.transform = `translate(-50%,-50%) perspective(1400px) rotateY(${-14 * P.side}deg) rotateZ(-1.5deg) translateY(${(1 - easeBack(p)) * 60}px)`;
+  } else card.style.opacity = 0;
   if (board.innerHTML) {
-    const p = (lt - 0.4) / 0.45; board.style.opacity = easeOut(p) * (1 - out); board.style.transform = `scale(${0.85 + 0.15 * easeBack(p)})`;
+    const p = (lt - 0.5) / 0.45; place(board, P.mid.clone().add(new THREE.Vector3(0, 3, 0)), 0, -300);
+    board.style.opacity = easeOut(p) * (1 - out);
+    board.style.transform = `translate(-50%,-50%) perspective(1400px) rotateY(${12 * P.side}deg) scale(${0.85 + 0.15 * easeBack(p)})`;
     const rows = [...board.querySelectorAll("[data-k]")], n = Math.max(1, Math.max(...rows.map((r) => +r.dataset.k)) + 1);
-    const per = clamp(((s.vDur || s.dur) - 1) / n, 0.35, 1.6);
-    rows.forEach((r) => { const q = (lt - 0.7 - +r.dataset.k * per) / 0.35; r.style.opacity = 0.15 + 0.85 * easeOut(q); r.style.transform = `translateX(${(1 - easeOut(q)) * -20}px)`; });
-  }
-  if (stamp.innerHTML) {
-    const st = s.big_at != null ? s.big_at : s.kind === "hook" ? 0.6 : Math.max(0.5, (s.vStart || 0) + Math.min(1.4, (s.vDur || s.dur) * 0.25));
-    const p = (lt - st) / 0.35, gone = clamp((lt - st - 2.1) / 0.3); const el = stamp.firstElementChild;
-    el.style.opacity = easeOut(p) * (1 - out) * (1 - gone); el.style.transform = `scale(${p <= 0 ? 1.6 : lerp(1.6, 1, easeOut(p))}) rotate(-2deg)`;
-  }
-  if (isCta) [...cta.children].forEach((el, k) => { const p = (lt - 0.9 - k * 0.3) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 40}px)`; });
-  captions(s, lt);
+    const per = clamp(((s.vDur || s.dur) - 1.2) / n, 0.35, 1.6), cur = Math.floor((lt - 0.8) / per);
+    rows.forEach((r) => { const k = +r.dataset.k, q = (lt - 0.8 - k * per) / 0.3; r.style.opacity = 0.18 + 0.82 * easeOut(q); r.classList.toggle("on", k === cur); });
+  } else board.style.opacity = 0;
+  if (isEnd) [...end.children].forEach((el, k) => { const p = (lt - 1.2 - k * 0.3) / 0.45; el.style.opacity = easeOut(p); el.style.transform = `translateY(${(1 - easeBack(p)) * 40}px)`; });
 }
 window.render = render;
 window.READY = true;
