@@ -1,0 +1,89 @@
+{
+  "_help": "The domains Reel Studio makes Reels about. enabled: shown in the picker and used by Auto mode (Auto takes the enabled domains in turn, one per day). search: what Claude looks for on the web when finding trending topics. story_worlds: everyday journeys that suit this domain (see config/reel-style.md, section 1). ideas: ready-made topics used when there's no ANTHROPIC_API_KEY (no web search). Key points are what the Reel may say, so keep them true and simple. Add a domain by copying one block and giving it a new id.",
+  "domains": [
+    {
+      "id": "system-design",
+      "name": "System Design",
+      "emoji": "🏗️",
+      "enabled": true,
+      "pillar": "System Design",
+      "search": "system design and backend architecture: scaling, caching, queues, load balancing, databases, outages and post-mortems at well-known companies, system design interview questions",
+      "story_worlds": ["an order at a restaurant and its kitchen", "a car at a toll plaza", "a parcel at a courier sorting hub", "a train at a railway station", "a token queue at a bank branch"],
+      "ideas": [
+        { "topic": "Why the app said 'ordered' before the kitchen knew", "kind": "explainer", "hook": "You tap 'Place order'. The kitchen hasn't seen it yet. Why does the app say done?", "key_points": ["The app doesn't wait for the kitchen to finish", "It drops your order into a queue and says 'confirmed'", "The kitchen takes orders from the queue one by one, at its own pace", "If the kitchen is slow or down, orders wait safely in the queue", "This is called a message queue"] },
+        { "topic": "How apps survive a sale-day rush", "kind": "explainer", "hook": "Millions open the app at 12 sharp. Why doesn't it fall over?", "key_points": ["One server can only handle so many requests at once", "So the app runs many copies of the same server", "A load balancer sits in front and sends each request to a server with room", "If one server dies, the load balancer stops sending requests to it", "Users never notice which server answered"] },
+        { "topic": "What is caching, really?", "kind": "explainer", "hook": "Why does a page load slowly once, then instantly the next time?", "key_points": ["Fetching from the database every time is slow", "A cache keeps recent answers in fast memory", "The next request gets the answer straight from the cache", "The hard part: when the data changes, the old answer must be cleared", "Clearing stale answers is called cache invalidation"] },
+        { "topic": "Rate limiting: why the API said 'slow down'", "kind": "problem", "hook": "Your script got blocked after a hundred calls. It wasn't a bug.", "key_points": ["One user can flood an API with requests", "Rate limiting allows only a set number of requests per user in a time window", "Extra requests get the error 429: Too Many Requests", "It keeps the service up and fair for everyone", "Fix on your side: slow down and retry after a wait"] }
+      ]
+    },
+    {
+      "id": "fde",
+      "name": "FDE",
+      "emoji": "🚀",
+      "enabled": true,
+      "pillar": "FDE",
+      "search": "forward deployed engineers (FDE): the role, hiring, how AI companies deploy models and agents inside enterprises, taking AI from demo to production, solutions and customer engineering",
+      "story_worlds": ["an engineer visiting a client's factory", "a doctor on a house call", "a site engineer at a building site", "a tailor fitting a suit to one customer"],
+      "ideas": [
+        { "topic": "What is a Forward Deployed Engineer?", "kind": "explainer", "hook": "An engineer whose office is the customer's office. What do they actually do?", "key_points": ["A Forward Deployed Engineer works directly with one customer", "They sit with the customer's team to understand the real problem", "They build and adapt the product to fit that customer's data and workflow", "They are part software engineer, part problem-solver in the room", "What they learn goes back to the product team"] },
+        { "topic": "Demo vs production: what really changes", "kind": "problem", "hook": "The AI demo was perfect. Then it met the customer's real data.", "key_points": ["A demo runs on clean sample data", "Production meets messy real data, logins and permissions", "It needs monitoring, so you know when it breaks", "It needs error handling for the cases nobody planned", "Getting from demo to production is the FDE's real job"] },
+        { "topic": "An FDE's first week at a customer", "kind": "explainer", "hook": "Day one at the customer's office. The first thing you do is not code.", "key_points": ["First, watch how the customer does the work today", "Find where their data lives and who owns it", "Pick one small problem that matters to them", "Ship a small working version early", "Turn their feedback into the next version"] }
+      ]
+    },
+    {
+      "id": "data",
+      "name": "Data Engineering",
+      "emoji": "🧱",
+      "enabled": true,
+      "pillar": "DE Fundamentals",
+      "search": "data engineering: pipelines, data warehouses and lakehouses (Databricks, Snowflake, BigQuery), dbt, Spark, Kafka, Airflow, data quality, data contracts, new releases and tools",
+      "story_worlds": ["water flowing from a reservoir to your tap", "a parcel at a courier sorting hub", "a factory assembly line", "books arriving at a library"],
+      "ideas": [
+        { "topic": "Why your dashboard numbers don't match", "kind": "problem", "hook": "Two dashboards, same metric, different numbers. Who is lying?", "key_points": ["Different definitions of the same metric", "Different time zones or date cut-offs", "Duplicate rows after a bad join", "Fix: one shared metric definition (a semantic layer)", "Fix: data tests on row counts and uniqueness"] },
+        { "topic": "What is data lineage?", "kind": "explainer", "hook": "A report is wrong. Which of your 200 tables broke it?", "key_points": ["Lineage is a map of where data comes from and where it goes", "It links sources, pipelines, tables and dashboards", "When something breaks you can trace it back to the source", "It also shows what breaks downstream before you change a table"] },
+        { "topic": "ETL vs ELT in one story", "kind": "explainer", "hook": "Clean the vegetables before the fridge, or after? Data teams argue about this.", "key_points": ["ETL: extract the data, transform it, then load it into the warehouse", "ELT: extract, load the raw data first, then transform it inside the warehouse", "Cloud warehouses are powerful enough to do the transforming themselves", "So many teams now load raw data first and keep it", "Tools like dbt do the transform step inside the warehouse"] }
+      ]
+    },
+    {
+      "id": "ai",
+      "name": "AI & Agents",
+      "emoji": "🤖",
+      "enabled": true,
+      "pillar": "AI Automation",
+      "search": "AI and LLMs: new models, AI agents and agent tools, MCP, RAG, vector databases, evaluations, AI in companies, AI regulation",
+      "story_worlds": ["a question at a library and its librarian", "a personal assistant running errands", "a detective following clues", "a new employee learning the office"],
+      "ideas": [
+        { "topic": "What is RAG, really?", "kind": "explainer", "hook": "Why does ChatGPT make things up about YOUR documents?", "key_points": ["A language model only knows what it was trained on", "RAG = Retrieval-Augmented Generation: look things up first, then answer", "Step 1: split your documents into small chunks and store them", "Step 2: find the chunks that match the question", "Step 3: give those chunks to the model with the question", "The answer is grounded in your own documents"] },
+        { "topic": "What is an AI agent?", "kind": "explainer", "hook": "A chatbot answers. An agent does the work. What's the difference?", "key_points": ["A chatbot replies to one message", "An agent gets a goal and decides the steps", "It uses tools: search, code, APIs, databases", "It checks the result and tries again if needed", "You still set limits and approve risky actions"] },
+        { "topic": "What is MCP (Model Context Protocol)?", "kind": "explainer", "hook": "Why is every AI tool suddenly talking about MCP?", "key_points": ["MCP is an open standard to connect AI apps to tools and data", "Before it, every app needed its own custom integration", "An MCP server exposes tools, like 'query database' or 'read file'", "Any MCP-compatible AI app can use those tools", "Think of it like a USB-C port for AI"] },
+        { "topic": "Embeddings explained simply", "kind": "explainer", "hook": "How does a computer know 'car' and 'automobile' mean the same thing?", "key_points": ["An embedding turns text into a list of numbers", "Similar meanings get similar numbers", "So you can search by meaning, not exact words", "This powers semantic search and RAG"] },
+        { "topic": "Vector database vs normal database", "kind": "explainer", "hook": "Why can't you just store AI embeddings in Postgres?", "key_points": ["A normal database finds exact matches", "A vector database finds the closest meanings", "It stores embeddings and searches by similarity", "Special indexes make this fast on millions of vectors", "Postgres can do it too with the pgvector extension"] }
+      ]
+    },
+    {
+      "id": "sql",
+      "name": "SQL & Analytics",
+      "emoji": "📊",
+      "enabled": true,
+      "pillar": "SQL & Python",
+      "search": "SQL and analytics: SQL tricks and interview questions, Python and pandas, analytics engineering, BI tools, new SQL features in popular databases",
+      "story_worlds": ["a teacher marking a class register", "a shopkeeper counting the day's sales", "a cricket scorer keeping the scorecard"],
+      "ideas": [
+        { "topic": "SQL window functions in 60 seconds", "kind": "explainer", "hook": "GROUP BY loses your rows. Window functions don't.", "key_points": ["GROUP BY collapses rows into one per group", "A window function calculates across rows but keeps every row", "OVER (PARTITION BY ...) picks the group", "ORDER BY inside OVER gives running totals and rankings", "Example: ROW_NUMBER() to find each customer's latest order"] },
+        { "topic": "Why NULL breaks your WHERE", "kind": "problem", "hook": "Your filter skipped rows that were right there. Blame NULL.", "key_points": ["NULL means 'unknown', not zero or empty", "NULL = NULL is not true, because unknown can't equal unknown", "So WHERE col = NULL finds nothing: use IS NULL", "COUNT(column) skips NULLs, COUNT(*) counts every row"] }
+      ]
+    },
+    {
+      "id": "career",
+      "name": "Career & Interviews",
+      "emoji": "🎯",
+      "enabled": false,
+      "pillar": "Career & Interviews",
+      "search": "careers in data and AI in India: hiring trends, skills employers ask for, interview formats, roles like data engineer, AI engineer and FDE",
+      "story_worlds": ["a candidate's interview day", "a cricket team picking its eleven"],
+      "ideas": [
+        { "topic": "How to answer 'design a system' in an interview", "kind": "explainer", "hook": "The interviewer says 'design WhatsApp'. Don't start drawing yet.", "key_points": ["First ask questions: who uses it, and what must it do", "Agree on the scale you are designing for", "Draw the simple version first: client, server, database", "Then fix the bottlenecks one by one", "Say your trade-offs out loud"] }
+      ]
+    }
+  ]
+}

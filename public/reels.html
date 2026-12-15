@@ -62,6 +62,9 @@
   details summary { cursor:pointer; color:var(--muted); font-size:12.5px; margin-top:10px; }
   pre.cap { white-space:pre-wrap; font:inherit; font-size:12.5px; background:#FBFAF7; border:1px solid var(--line); border-radius:10px; padding:10px; max-height:200px; overflow:auto; }
   .filters { display:flex; gap:6px; }
+  .domains { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .domains button { padding:7px 12px; border-radius:99px; font-size:12.5px; background:#FBFAF7; color:var(--ink); border:1px solid var(--line); }
+  .domains button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
 </style>
 </head>
 <body>
@@ -72,9 +75,10 @@
 <main>
   <section>
     <div class="card">
-      <h2>🔥 Trending in AI &amp; data <button class="ghost small" id="refresh" title="Search the web again">Refresh</button></h2>
-      <div class="row"><input id="focus" placeholder="Optional focus, e.g. AI agents, Databricks, SQL"><button class="ghost small" id="find" style="flex:none">Find</button></div>
-      <div class="hint" id="trendInfo">Claude searches the web for this week's AI and data news and turns it into Reel ideas with sources.</div>
+      <h2>🔥 Trending now <button class="ghost small" id="refresh" title="Search the web again">Refresh</button></h2>
+      <div class="domains" id="domains"></div>
+      <div class="row"><input id="focus" placeholder="Optional focus inside the domain, e.g. Kafka, MCP, interviews"><button class="ghost small" id="find" style="flex:none">Find</button></div>
+      <div class="hint" id="trendInfo">Pick a domain. Claude searches the web for this week's news in it and turns it into Reel ideas with sources. Change the domains in config/domains.json.</div>
       <div class="ideas" id="ideas"></div>
     </div>
   </section>
@@ -115,7 +119,7 @@
       <div class="hint">Reel = a story-style explainer video with your voice. Post = carousel slides (Instagram carousel + LinkedIn PDF). Nothing is published until you approve it. Empty date = tomorrow evening.</div>
       <div class="row" style="margin-top:14px">
         <button class="accent" id="make">Generate</button>
-        <button class="ghost" id="auto" title="Pick the top trending topic you haven't made yet and make it">⚡ Auto: top trending</button>
+        <button class="ghost" id="auto" title="Pick the top trending topic in the chosen domain you haven't made yet and make it. With 'All', the domains take turns day by day.">⚡ Auto: top trending</button>
       </div>
       <div class="err" id="makeErr"></div>
     </div>
@@ -133,7 +137,7 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const radio = (name) => document.querySelector(`input[name=${name}]:checked`).value;
-let CFG = {}, POSTS = [], IDEAS = [], timer;
+let CFG = {}, POSTS = [], IDEAS = [], DOMAIN = localStorage.getItem("domain") || "", timer;
 const LANG = { en: "English", hi: "Hindi" }, FMT = { reel: "Reel", carousel: "Post", both: "Reel + post" };
 
 async function api(path, opts = {}) {
@@ -152,6 +156,8 @@ async function init() {
     `<span class="badge ${CFG.voice === "none" ? "warn" : "on"}">Voice: ${esc(CFG.voice)}</span>`,
   ];
   $("badges").innerHTML = b.join("");
+  if (!CFG.domains.some((d) => d.id === DOMAIN)) DOMAIN = "";
+  paintDomains();
   document.querySelectorAll(".seg input[type=checkbox]").forEach((c) => c.parentElement.addEventListener("click", (e) => { e.preventDefault(); c.checked = !c.checked; paintChecks(); }));
   paintChecks();
   loadTrends(false);
@@ -161,13 +167,27 @@ function paintChecks() {
   document.querySelectorAll(".seg input[type=checkbox]").forEach((c) => { c.parentElement.style.background = c.checked ? "var(--ink)" : ""; c.parentElement.style.color = c.checked ? "#fff" : ""; });
 }
 
+// ---- domains (config/domains.json) ----
+function paintDomains() {
+  $("domains").innerHTML = [{ id: "", name: "All", emoji: "✨" }, ...CFG.domains]
+    .map((d) => `<button class="${d.id === DOMAIN ? "on" : ""}" onclick="pickDomain('${esc(d.id)}')">${d.emoji ? d.emoji + " " : ""}${esc(d.name)}</button>`).join("");
+}
+function pickDomain(id) {
+  DOMAIN = id; localStorage.setItem("domain", id);
+  paintDomains();
+  const d = CFG.domains.find((x) => x.id === id);
+  if (d && CFG.pillars.includes(d.pillar)) $("pillar").value = d.pillar;
+  loadTrends(false);
+}
+const domainName = (id) => CFG.domains.find((d) => d.id === id)?.name || "";
+
 // ---- trending ----
 async function loadTrends(fresh) {
   const btns = [$("find"), $("refresh")];
   btns.forEach((b) => (b.disabled = true));
-  $("ideas").innerHTML = `<div class="empty"><span class="spin"></span>${fresh || !IDEAS.length ? "Searching this week's AI &amp; data news… (about a minute)" : "Loading…"}</div>`;
+  $("ideas").innerHTML = `<div class="empty"><span class="spin"></span>${fresh || !IDEAS.length ? `Searching this week's ${esc(domainName(DOMAIN) || "AI &amp; data")} news… (about a minute)` : "Loading…"}</div>`;
   try {
-    const q = new URLSearchParams({ focus: $("focus").value.trim(), ...(fresh ? { fresh: "1" } : {}) });
+    const q = new URLSearchParams({ domain: DOMAIN, focus: $("focus").value.trim(), ...(fresh ? { fresh: "1" } : {}) });
     const t = await api("/api/trends?" + q);
     IDEAS = t.topics;
     $("trendInfo").textContent = t.live
@@ -182,7 +202,7 @@ function paintIdeas() {
   const made = new Set(POSTS.map((p) => p.topic.toLowerCase()));
   $("ideas").innerHTML = IDEAS.map((t, i) => `
     <div class="idea">
-      <div class="t">${esc(t.topic)}<span class="kind ${t.kind}">${t.kind === "problem" ? "problem → fix" : "explainer"}</span>${made.has(t.topic.toLowerCase()) ? `<span class="kind" style="background:#E9E7FD;color:var(--accent2)">made</span>` : ""}</div>
+      <div class="t">${esc(t.topic)}<span class="kind ${t.kind}">${t.kind === "problem" ? "problem → fix" : "explainer"}</span>${t.domain && !DOMAIN ? `<span class="kind" style="background:#EEF0F4;color:#4A5160">${esc(domainName(t.domain))}</span>` : ""}${made.has(t.topic.toLowerCase()) ? `<span class="kind" style="background:#E9E7FD;color:var(--accent2)">made</span>` : ""}</div>
       <div class="w">${esc(t.why_trending)}</div>
       ${t.hook ? `<div class="h">“${esc(t.hook)}”</div>` : ""}
       ${t.sources?.length ? `<div class="src">${t.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc((s.title || s.url).slice(0, 48))}</a>`).join("")}</div>` : ""}
@@ -196,6 +216,7 @@ function useIdea(i) {
   $("notes").value = t.hook ? `Hook idea: ${t.hook}` : "";
   if (CFG.pillars.includes(t.pillar)) $("pillar").value = t.pillar;
   $("topic").dataset.idea = i;
+  $("topic").dataset.domain = t.domain || DOMAIN;
   $("topic").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function choices() {
@@ -205,7 +226,7 @@ function choices() {
 async function makeIdea(i, btn) {
   const t = IDEAS[i];
   btn.disabled = true;
-  try { await api("/api/ideas", { method: "POST", body: { ...t, ...choices() } }); await load(); }
+  try { await api("/api/ideas", { method: "POST", body: { domain: DOMAIN, ...t, ...choices() } }); await load(); }
   catch (e) { alert(e.message); } finally { btn.disabled = false; }
 }
 
@@ -213,8 +234,8 @@ async function makeIdea(i, btn) {
 $("make").onclick = async () => {
   $("makeErr").textContent = "";
   const idea = IDEAS[$("topic").dataset.idea] || {};
-  const body = { topic: $("topic").value.trim(), key_points: $("points").value, extra_notes: $("notes").value.trim(), pillar: $("pillar").value, ...choices() };
-  if (idea.topic === body.topic) Object.assign(body, { why_trending: idea.why_trending, sources: idea.sources });
+  const body = { domain: DOMAIN, topic: $("topic").value.trim(), key_points: $("points").value, extra_notes: $("notes").value.trim(), pillar: $("pillar").value, ...choices() };
+  if (idea.topic === body.topic) Object.assign(body, { domain: idea.domain || DOMAIN, why_trending: idea.why_trending, sources: idea.sources });
   if (!body.topic || !body.key_points.trim()) return ($("makeErr").textContent = "Add a topic and at least one key point.");
   if (!body.platforms.length) return ($("makeErr").textContent = "Pick at least one platform.");
   $("make").disabled = true;
@@ -225,7 +246,7 @@ $("auto").onclick = async () => {
   $("makeErr").textContent = "";
   $("auto").disabled = true;
   const c = choices();
-  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
+  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, domain: DOMAIN, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
   catch (e) { $("makeErr").style.color = ""; $("makeErr").textContent = e.message; } finally { $("auto").disabled = false; }
 };
 $("find").onclick = () => loadTrends(false);

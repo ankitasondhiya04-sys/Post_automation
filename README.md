@@ -28,7 +28,9 @@ A focused page for making content fast:
 3. The Reel is the story style (see `config/reel-style.md`), read by your ElevenLabs clone in one take ("Ankita" for English, "Anki" for Hindi; set `ELEVENLABS_VOICE_ID` / `_HI`). Captions follow the exact word timings.
 4. Review: play the Reel, swipe the slides, read the caption. **Redo with feedback**, **+ Hindi/English version**, **My voice** (upload your own recording), **⬇ MP4 / PDF**, then **Approve**. Nothing is published without approval (and nothing at all while `DRY_RUN=true`).
 
-**⚡ Auto: top trending** makes the most timely idea you haven't made yet. To have it happen every day, set `AUTO_REEL_TIME=09:30` (and `AUTO_REEL_LANGUAGE`, `AUTO_POST_FORMAT`): each morning a fresh Reel + post is waiting for your approval. From a terminal or cron: `npm run reel:make -- --trending [--lang both] [--focus "AI agents"] [--wait]`, or `--topic "What is RAG?" --points "one; two; three"`.
+**Domains.** The buttons above the trending list (System Design, FDE, Data Engineering, AI & Agents, SQL & Analytics…) come from `config/domains.json`. Each domain says what to search the web for, which everyday stories suit it, and has ready ideas for when there is no API key. Switch one off with `"enabled": false`, or copy a block to add your own. The look of every Reel is fixed in `config/reel-style.md`.
+
+**⚡ Auto: top trending** makes the most timely idea you haven't made yet. With "All" selected, the domains take turns day by day. To have it happen every day, set `AUTO_REEL_TIME=09:30` (optionally `AUTO_REEL_DOMAINS=fde,system-design`) (and `AUTO_REEL_LANGUAGE`, `AUTO_POST_FORMAT`): each morning a fresh Reel + post is waiting for your approval. From a terminal or cron: `npm run reel:make -- --trending [--domain fde] [--lang both] [--focus "AI agents"] [--wait]`, or `--topic "What is RAG?" --points "one; two; three"`.
 
 **Get this version first:** Reel Studio is on the branch `claude/charming-bohr-oil66s` (not `main` yet): `git fetch && git checkout claude/charming-bohr-oil66s`.
 

@@ -1,23 +1,108 @@
 # datawithanki Reel style: "Story world"
 
-The house style for AI and data explainer Reels. The script writer (Claude) follows it, and the `story`
-Reel template (`src/templates/reel-story.html`) draws it. Change this file to change every future Reel.
+The house style for every @datawithanki Reel. The script writer (Claude) reads this file for every
+Reel, and the `story` template (`src/templates/reel-story.html`) draws it. Change this file to change
+every future Reel. The aim: anyone scrolling should know it's a datawithanki Reel within one second,
+whatever the topic.
 
-Learned from two strong reference Reels, a FASTag toll-plaza story about async payments and a request
-travelling through a 3-tier cloud design. The toll-plaza Reel is the main reference for the visuals
-(a dusk 3D world filmed with many cuts, big bold words); we build that kind of look with our own
-world, brand and words, never its names, logos or signs.
+The look comes from a reference Reel about FASTag and async payments: a toll plaza in a dusk 3D world,
+filmed with many cuts and big bold words. We build that kind of look with our own world, brand and
+words, never its names, logos or signs. What each Reel is about is set in `config/domains.json`
+(System Design, FDE, Data Engineering, AI & Agents, SQL & Analytics, Career).
+
+---
+
+## 0. The signature (the same in every Reel, whatever the topic)
+These never change from one Reel to the next. They are what makes the series look like a series.
+
+| Element | Always |
+|---|---|
+| World | One dusk 3D street: indigo sky fading to a warm orange horizon, a lit skyline, one road |
+| Traveller | One small white van carrying a glowing orange parcel with a 1-word tag (ORDER, REQUEST, QUERY...) |
+| Stops | One building per stop, on alternating sides of the road, with a big upright lit sign |
+| Words | Big white bold capitals in the lower third, with one accent word in yellow |
+| Naming a term | Small yellow "THIS IS CALLED" above the term in big yellow capitals |
+| Punch moments | Black sign chips with a white border, 1-3 words ("WAIT, WHAT?", "NOT A BUG") |
+| Top of frame | Two small mono chips: series on the left, @datawithanki on the right. No progress bar |
+| Pace | A new camera shot on every spoken phrase, about every 2-3 seconds |
+| Ending | The camera rises over the whole road, the frame darkens, "This is @datawithanki" |
+| Sound | Ankita's voice in one take, a slow soft music bed, one low hit on the first line. No whooshes |
+| Length | 45-60 seconds, 6-8 scenes, ONE topic |
+
+### Exact values (used by the template; keep them when editing it)
+- **Colours**
+  - sky: #0B1233 → #1E2A66 → #4A3F86 → #B5708A → horizon #F2A06B;
+  - fog: #3B3561;
+  - accent yellow (words, terms, list highlight): #FFC53D;
+  - "bad" red: #FF5A5F;
+  - traveller tag and parcel: #FF8A3D;
+  - text: white;
+  - sign chips and boards: #0B0F1E with a white border;
+  - cards: #FBFAF6.
+- **Type**
+  - headlines: Inter Display 900, uppercase, tight letter-spacing;
+  - chips and code: JetBrains Mono;
+  - Hindi: Noto Sans Devanagari, the same weights.
+- **Sizes** (on a 1080×1920 frame)
+
+  | Text | Size |
+  |---|---|
+  | Lower-third headline | 118 px (92 px when long) |
+  | "THIS IS CALLED" | 28 px |
+  | Sub-line | 36 px |
+  | Sign chip | 64 px |
+  | Card row | 38 px |
+  | Board row | 34 px |
+  | End card | 96 px |
+  | Top chips | 22 px |
+- **Positions**
+  - lower third: 62 px from the left, 150 px from the right, its bottom 430 px above the frame's bottom edge;
+  - card: centred at (470, 470);
+  - board: centred at (500, 660);
+  - end card: top at 640 px, centred.
+- **Safe area**: nothing in the bottom 380 px (Instagram caption) or the right 150 px (buttons).
+- **Timing**
+  - cuts at least 1.8 s apart, with an extra cut if a phrase runs past 2.6 s;
+  - no cut in a scene's last 1.1 s;
+  - words appear on the cut in 0.18 s;
+  - sign chips hold about 2.2 s;
+  - the van drives 2.2 s between stops.
+- **Camera**
+  - lens: 42° (36° for sign shots);
+  - shots: chase, aerial, side, front, sign, wide, low; the opening shot is the approach;
+  - inside a shot the camera only pushes in slowly;
+  - no handheld shake, no tilt.
+
+---
 
 ## 1. The idea in one line
-Every concept is told as **one everyday journey** that the viewer already knows: an order at a restaurant,
-a car at a toll, a parcel at a courier hub, a patient at a clinic, a student in a library. The technical idea
-is the hidden machinery behind that journey. We follow ONE thing (the order, the car, the request, the
-question) from start to finish, and every stop on the way teaches one piece.
+Every concept is told as **one everyday journey** that the viewer already knows: an order at a
+restaurant, a car at a toll, a parcel at a courier hub, a patient at a clinic, a student in a library.
+The technical idea is the hidden machinery behind that journey. We follow ONE thing (the order, the
+car, the request, the question) from start to finish, and every stop on the way teaches one piece.
 
-**One topic per Reel.** Each Reel explains ONE concept (a queue, a cache, an embedding), never a
-bundle. If the key points hold more ideas, keep the one that answers the opening paradox and save the
-rest for a "Part 2" Reel (say so in the comment question: "Part 2: what if the same order comes twice?").
-Short beats long: 45-60 seconds, 6-8 scenes.
+**One topic per Reel.** Each Reel explains ONE concept (a queue, a cache, an embedding), never a bundle.
+If the key points hold more ideas, keep the one that answers the opening paradox and save the rest for
+a "Part 2" Reel. Say so in the comment question: "Part 2: what if the same order comes twice?".
+
+## 1b. Domains: which journey, traveller and stops suit each one
+The domain comes from `config/domains.json`, which also lists everyday journeys that suit it. Use one
+of them, or a better one. Stops are `place` kinds the template can draw.
+
+| Domain | Good journeys | Traveller tag | Typical stops (place kinds) |
+|---|---|---|---|
+| System Design | restaurant order, toll plaza, courier hub, railway station, bank token queue | ORDER, REQUEST, CAR | phone, shop, queue, kitchen, server, cache, database, gate, bank |
+| FDE (Forward Deployed Engineering) | an engineer visiting a client's factory, a doctor's house call, a tailor's fitting | DEMO, FIX, BUILD | laptop, shop (client office), warehouse, database, shield (security), chart |
+| Data Engineering | water from reservoir to tap, a courier sorting hub, a factory line, a library | DATA, FILE, ROW | warehouse, kitchen (transform), queue, database, chart |
+| AI & Agents | a library question, a personal assistant's errands, a detective's clues, a new employee | QUESTION, PROMPT, TASK | person, doc, database (vector store), brain (model), robot (agent), shield |
+| SQL & Analytics | a class register, a shopkeeper's day, a cricket scorecard | QUERY | database, doc, chart, shop |
+| Career & Interviews | an interview day, a team picking its eleven | YOU, CV | person, shop (company), doc, chart |
+
+Rules across domains:
+- The journey must be Indian-everyday and visual: something you can SEE moving from stop to stop.
+- The same metaphor holds for the whole Reel. Never switch worlds halfway.
+- Name real tools (Kafka, dbt, MCP) only if they are in the key points, and only after the plain-words
+  explanation.
 
 ## 2. Story structure (in this order)
 1. **Everyday scene, not a question.** Open on a concrete moment the viewer has lived:
@@ -39,46 +124,61 @@ Short beats long: 45-60 seconds, 6-8 scenes.
 8. **Comment question.** A specific, easy question people can answer from their own life
    ("When does your FASTag SMS come: at the toll, or at home?"), plus save / send to a friend.
 
+### The Reel second by second (about 55 s)
+
+| Time | Beat | On screen |
+|---|---|---|
+| 0-3 s | Everyday scene (the hook) | Approach shot to the first stop, big words, one low hit |
+| 3-8 s | Paradox | Sign chip "WAIT, WHAT?" |
+| 8-13 s | Not a bug, a design | Sign chip "NOT A BUG" |
+| 13-20 s | The naive way breaks | A stop goes "busy": cars stuck |
+| 20-40 s | The journey, 3-5 stops | The van drives, "THIS IS CALLED ..." at the key stop, a card or board |
+| 40-48 s | Twist | A stop goes "down", sign chip "WHAT IF?" |
+| 48-53 s | Memorable line | A wide shot, the accent word in yellow |
+| 53-58 s | Comment question + Part 2 | Pull-up into the sky, end card |
+
 ## 3. Voice and pacing
 - Talk like Ankita explaining to a friend over chai: short sentences, contractions, "see", "now",
   "here's the thing", rhetorical questions. Hindi Reels: everyday Hinglish words written in Devanagari.
-- About 3 words a second. Each scene is 1-3 short sentences (10-30 words).
+- About 3 words a second. Each scene is 1-3 short sentences (10-30 words), written in short phrases of
+  4-10 words so every camera cut has a beat.
 - Use delivery cues sparingly: [curious] for the paradox, [serious] for the pain, [pause] before a reveal,
   [excited] for the fix. The voice is ONE continuous take, so scenes flow into each other like speech.
 - Leave a beat of silence only before big reveals ("[pause]"), not at every scene change.
 - Numbers only if they are in Ankita's key points. Never invent a statistic, a company or a quote.
 
-## 4. On-screen language (main reference: the toll-plaza Reel)
+## 4. On-screen language
 - **Big lower-third words**, bold, all caps, white with one yellow accent word, bottom-left: the scene's
-  headline ("WHAT IF THE APP *WAITED*?"), or, when a concept is named, a small "THIS IS CALLED" above the
-  term in big yellow ("QUEUE") with the headline small under it. This is the main text of every scene.
+  headline ("WHAT IF THE APP *WAITED*?"). When a concept is named, a small "THIS IS CALLED" sits above
+  the term in big yellow ("QUEUE"), with the headline small under it. This is the main text of every scene.
+  Headlines are 2-6 words.
 - **Black sign chips** standing in the world over the building, white bold text in a white-bordered black
-  box: "WAIT, WHAT?", "STUCK", "NOT A BUG". 1-3 words, for 2-3 punch moments; they pop in, hold ~2 s, leave.
-- **A white card** floating in the world for a record or ticket: tiny label, 1-2 short rows
-  ("order -> ticket -> line").
+  box: "WAIT, WHAT?", "STUCK", "NOT A BUG". 1-3 words, for 2-3 punch moments; they appear, hold ~2 s, leave.
+- **A white card** in the world for a record or ticket: the place's name as the label, 1-2 short rows
+  ("order → ticket → line"). Real words only.
 - **A dark board** for lists (a deny list, rules, a recap), the current row lit in yellow.
 - Small mono chips at the very top: series on the left, handle on the right.
 - **No progress bar** at the top. No karaoke captions: the big words carry the scene.
 
 ## 5. Visual language
 - A **full-frame 3D street world at dusk**: deep indigo sky fading to a warm orange horizon, a lit city
-  skyline, a road with lane dashes, yellow-and-black kerbs, paved sidewalks, warm street lamps, trees.
-  Nothing flat or empty: every frame is the world.
+  skyline, a road with lane dashes, yellow-and-black kerbs, paved sidewalks, warm street lamps on the
+  central divider, trees. Nothing flat or empty: every frame is the world.
 - **One building per stop** of the story, on alternating sides of the road, with a big lit sign
-  (KITCHEN, ORDER LINE, BANK) and lit windows; what it is sits in front (a queue belt, server racks,
-  a barrier, a phone stand). Buildings appear when the story reaches them and stay.
-- **One traveller**: a small white van carrying a glowing parcel with a 1-word tag (ORDER, REQUEST,
-  QUERY). It drives from stop to stop; the camera follows it while it drives.
+  (KITCHEN, ORDER LINE, BANK) and lit windows. What it is sits in front: a queue belt, server racks,
+  a barrier, a phone stand. The whole street is there from the first frame.
+- **One traveller**: the white van with the glowing parcel and its 1-word tag. It drives from stop to
+  stop; the camera follows it while it drives.
 - **Something changes every 2-3 seconds**: the camera cuts to a new shot on every spoken phrase
   (behind the van, from above, from the sidewalk, at the sign, from the front, wide, low), then slowly
-  pushes in. Places live: kitchen smoke, blinking server lights, tickets flying in from the previous stop.
-  A stop can be "down" (lights off, greyed, tickets pile up) or "busy" (a line of cars stuck behind).
-- The end pulls up into the sky over the whole road, with a short brand card ("This is @datawithanki").
+  pushes in. Places live: kitchen smoke, blinking server lights, items moving on the queue belt.
+  A stop can be "down" (lights off, greyed out) or "busy" (a line of cars stuck ahead of the van).
+- The end pulls up into the sky over the whole road, with the brand card.
 - Our own brand and words: never copy another creator's names, logos or sign text.
-- Write narration in short phrases so every cut has a beat.
 
 ## 5b. Editor's rules (what a viewer should never see)
-- Every sign is upright and faces the camera's side of the road; it is readable from both directions.
+- Every sign is upright, faces the oncoming van and reads from both directions. No pole, lamp or tree
+  crosses a sign.
 - Things are what they look like: a phone is a phone on the sidewalk, not a building called "phone".
 - The world is there from the start: nothing pops out of the ground, nothing floats in mid-air
   (no confetti, no flying slabs, awnings fixed to walls).
@@ -86,21 +186,25 @@ Short beats long: 45-60 seconds, 6-8 scenes.
   of the road for a stop (180-degree rule). Never cut between two near-identical framings (jump cut).
 - Cuts land on spoken phrases, never in the last second of a scene. Words change on the cut: no fade-outs
   that ghost over the next shot.
-- Words stay in Instagram's safe area: nothing in the bottom ~380 px (caption) or the right ~150 px (buttons).
+- Words stay in Instagram's safe area: nothing in the bottom 380 px (caption) or the right 150 px (buttons).
 - No internal labels on screen (chapter names like PROBLEM / RECAP). Cards show real words, not placeholders.
-- The van stays in its lane. Soft lamp glow, not glare; far windows are window-sized.
+- The van stays in its lane; stuck cars stand ahead of it, never between it and the camera.
+- Soft lamp glow, not glare; far windows are window-sized.
 - A darkened, centred end card, big enough to read.
 
 ## 6. Sound
-- Ankita's voice (ElevenLabs clone: Ankita for English, Anki for Hindi) in one continuous take.
+- Ankita's voice (ElevenLabs clone: Ankita for English, Anki for Hindi) in one continuous take, cut
+  between scenes in the middle of the natural pause. No added silence between scenes.
 - Slow, soft background music under the voice. One low hit on the opening line only.
 - No whooshes or transition sounds.
 
 ## 7. Checklist before a Reel goes out
+- [ ] Looks like the series: dusk street, white van, big lower-third words, yellow accent, end card
 - [ ] Opens on an everyday moment, not a question or an interview line
-- [ ] One traveller, one journey, every scene is a stop on it
-- [ ] Every term is explained in plain words before it's named
+- [ ] One traveller, one journey that suits the domain, every scene is a stop on it
+- [ ] Every term is explained in plain words before it's named; max 2 terms
 - [ ] Has a twist / edge case and one memorable closing line
-- [ ] Ends with a specific comment question
+- [ ] Ends with a specific comment question (and Part 2 if ideas were left out)
 - [ ] All facts and numbers come from Ankita's key points
-- [ ] ONE topic; 45-60 seconds, 6-8 scenes, about 3 words a second; extra ideas saved for Part 2
+- [ ] ONE topic; 45-60 seconds, 6-8 scenes, about 3 words a second
+- [ ] Signs readable and uncovered, words inside the safe area, no jump cuts

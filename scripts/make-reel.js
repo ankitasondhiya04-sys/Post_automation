@@ -2,7 +2,7 @@
 // Make a Reel + carousel post from the command line (for automation, e.g. a daily cron job).
 // The app must be running (npm start). Nothing is published: it waits for your approval in Reel Studio.
 //   npm run reel:make -- --trending                      top trending AI/data topic you haven't made yet
-//   npm run reel:make -- --trending --focus "AI agents" --lang both
+//   npm run reel:make -- --trending --domain fde --focus "AI agents" --lang both   (domains: config/domains.json)
 //   npm run reel:make -- --topic "What is RAG?" --points "Point one; Point two; Point three"
 // Options: --lang en|hi|both (default en)   --format both|reel|carousel (default both)   --wait (until rendered)
 require("../src/env");
@@ -25,7 +25,7 @@ async function call(path, body) {
   const language = opt("lang", "en"), format = opt("format", "both");
   let posts;
   if (opt("trending")) {
-    const r = await call("/api/ideas/auto", { language, format, focus: opt("focus", "") === true ? "" : opt("focus", "") });
+    const r = await call("/api/ideas/auto", { language, format, focus: opt("focus", "") === true ? "" : opt("focus", ""), domain: opt("domain", "") === true ? "" : opt("domain", "") });
     console.log(`Trending pick: ${r.topic.topic}\n  ${r.topic.why_trending}`);
     posts = r.posts;
   } else {

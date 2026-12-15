@@ -29,7 +29,8 @@ const AUDIO_EXT = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav",
 const PUBLIC_URL = (process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const PASSWORD = process.env.STUDIO_PASSWORD || "";
 const OFFERS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config", "offers.json"), "utf8")).offers;
-const PILLARS = ["DE Fundamentals", "SQL & Python", "AI Automation", "Pipelines & Cloud", "Career & Interviews", "Build in Public"];
+const PILLARS = trends.PILLARS;
+const domains = require("./domains");
 const STATIC = path.join(__dirname, "..", "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".pdf": "application/pdf" };
 
@@ -97,11 +98,13 @@ function nextSlot(hhmm = process.env.REEL_POST_TIME || "19:00") {
 function createFromIdea(b) {
   const points = Array.isArray(b.key_points) ? b.key_points.join("\n") : String(b.key_points || "");
   if (!b.topic || !points.trim()) throw Object.assign(new Error("Topic and key points are required"), { status: 400 });
+  const domain = domains.get(b.domain);
   const notes = [b.extra_notes, b.hook && `Hook idea: ${b.hook}`, b.why_trending && `Why it's trending now: ${b.why_trending}`,
-    b.sources?.length && `Sources: ${b.sources.map((x) => x.url || x).join(" ")}`].filter(Boolean).join("\n");
+    b.sources?.length && `Sources: ${b.sources.map((x) => x.url || x).join(" ")}`,
+    domain?.story_worlds?.length && `Domain: ${domain.name}. Everyday journeys that suit it (pick one, or a better one): ${domain.story_worlds.join("; ")}`].filter(Boolean).join("\n");
   return langsOf(b.language || "en").map((language) => db.insert({
     id: "p" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"),
-    topic: String(b.topic).trim(), pillar: PILLARS.includes(b.pillar) ? b.pillar : PILLARS[2],
+    topic: String(b.topic).trim(), pillar: PILLARS.includes(b.pillar) ? b.pillar : domain?.pillar || "AI Automation",
     format: FORMATS.includes(b.format) ? b.format : "both", language,
     reel_style: REEL_STYLES.includes(b.reel_style) ? b.reel_style : DEFAULT_REEL_STYLE,
     key_points: points, extra_notes: notes, platforms: b.platforms?.length ? b.platforms : ["instagram", "linkedin"],
@@ -110,12 +113,14 @@ function createFromIdea(b) {
   }));
 }
 // Auto mode: take the most timely trending topic you haven't made yet and make it (as a sample, never published unapproved).
-async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "" } = {}) {
-  const { topics } = await trends.trending({ focus });
+// domain: one from config/domains.json; empty = the enabled domains take turns, one per day.
+async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "", domain = "" } = {}) {
+  const d = domains.get(domain) || domains.forDay();
+  const { topics } = await trends.trending({ focus, domain: d?.id || "" });
   const made = new Set(db.all().map((p) => p.topic.toLowerCase()));
   const pick = topics.find((t) => !made.has(t.topic.toLowerCase()));
   if (!pick) throw new Error("You've already made every topic in the current trending list. Refresh it for new ones.");
-  const posts = createFromIdea({ ...pick, language, format });
+  const posts = createFromIdea({ ...pick, domain: pick.domain || d?.id, language, format });
   posts.forEach((p) => sampleLater(p));
   return { topic: pick, posts };
 }
@@ -167,7 +172,7 @@ async function api(req, res, url) {
   if (url.pathname === "/api/config")
     return json(res, 200, {
       offers: OFFERS.map(({ id, label, ig_keyword }) => ({ id, label, ig_keyword })),
-      pillars: PILLARS, themes: Object.keys(THEMES), defaultTheme: DEFAULT_THEME, reelStyles: REEL_STYLES, defaultReelStyle: DEFAULT_REEL_STYLE, formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
+      pillars: PILLARS, domains: domains.brief(), themes: Object.keys(THEMES), defaultTheme: DEFAULT_THEME, reelStyles: REEL_STYLES, defaultReelStyle: DEFAULT_REEL_STYLE, formats: FORMATS, languages: LANGUAGES, voice: require("./voice").provider(),
       dryRun: process.env.DRY_RUN !== "false", ai: !!process.env.ANTHROPIC_API_KEY,
       instagram: !!process.env.IG_ACCESS_TOKEN, timezone: TIMEZONE, linkedin: !!process.env.LINKEDIN_ACCESS_TOKEN,
     });
@@ -191,7 +196,7 @@ async function api(req, res, url) {
 
   // Trending AI + data topics (cached; ?fresh=1 searches again)
   if (url.pathname === "/api/trends" && req.method === "GET") {
-    try { return json(res, 200, await trends.trending({ focus: url.searchParams.get("focus") || "", fresh: url.searchParams.get("fresh") === "1" })); }
+    try { return json(res, 200, await trends.trending({ domain: url.searchParams.get("domain") || "", focus: url.searchParams.get("focus") || "", fresh: url.searchParams.get("fresh") === "1" })); }
     catch (e) { return json(res, 502, { error: e.message }); }
   }
   // Reel Studio: make a Reel / carousel post from an idea (drafted in the background)

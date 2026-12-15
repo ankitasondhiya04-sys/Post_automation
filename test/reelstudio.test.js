@@ -69,6 +69,26 @@ test("trending topics: only real sources, known pillar, enough points", () => {
   assert.ok(EVERGREEN.length >= 6 && EVERGREEN.every((t) => t.key_points.length >= 4));
 });
 
+test("domains: config/domains.json is valid, ideas are complete, Auto takes turns", () => {
+  const domains = require("../src/domains");
+  const { evergreen, PILLARS } = require("../src/trends");
+  const all = domains.all(), ids = all.map((d) => d.id);
+  for (const id of ["system-design", "fde", "data", "ai"]) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length, "domain ids are unique");
+  for (const d of all) {
+    assert.ok(PILLARS.includes(d.pillar), `${d.id}: pillar ${d.pillar}`);
+    assert.ok(d.search && d.story_worlds.length, d.id);
+    for (const t of d.ideas) assert.ok(t.topic && t.hook && t.key_points.length >= 4, `${d.id}: ${t.topic}`);
+  }
+  const fde = evergreen(domains.get("fde"));
+  assert.ok(fde.length && fde.every((t) => t.domain === "fde" && t.pillar === "FDE"));
+  assert.ok(evergreen().every((t) => domains.get(t.domain).enabled !== false), "switched-off domains stay out");
+  const seen = new Set([0, 1, 2, 3, 4, 5, 6].map((k) => domains.forDay(new Date(Date.UTC(2026, 0, 1 + k))).id));
+  assert.equal(seen.size, domains.enabled().length);
+  const t = tidy([{ topic: "x", kind: "explainer", why_trending: "w", hook: "h", pillar: "AI Automation", key_points: ["a", "b", "c"], sources: [] }], null, domains.get("system-design"));
+  assert.equal(t[0].pillar, "System Design"); assert.equal(t[0].domain, "system-design");
+});
+
 test("story Reels: the prompt carries config/reel-style.md, and the script keeps one short topic", () => {
   const g = require("../src/generator");
   const { reelScript } = require("../src/reel");
