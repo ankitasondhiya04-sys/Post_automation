@@ -101,6 +101,11 @@
             <label><input type="radio" name="format" value="reel">Reel</label>
             <label><input type="radio" name="format" value="carousel">Post</label>
           </div></div>
+        <div><label>Look</label>
+          <div class="seg" id="look">
+            <label><input type="radio" name="look" value="story" checked>Story world</label>
+            <label><input type="radio" name="look" value="explainer">Explainer</label>
+          </div></div>
         <div><label>Language</label>
           <div class="seg" id="lang">
             <label><input type="radio" name="lang" value="en" checked>English</label>
@@ -222,7 +227,7 @@ function useIdea(i) {
 }
 function choices() {
   const platforms = [$("pIg").checked && "instagram", $("pLi").checked && "linkedin"].filter(Boolean);
-  return { format: radio("format"), language: radio("lang"), platforms, scheduled_at: $("when").value ? new Date($("when").value).toISOString() : undefined };
+  return { format: radio("format"), language: radio("lang"), reel_style: radio("look") || "story", platforms, scheduled_at: $("when").value ? new Date($("when").value).toISOString() : undefined };
 }
 async function makeIdea(i, btn) {
   const t = IDEAS[i];
@@ -247,7 +252,7 @@ $("auto").onclick = async () => {
   $("makeErr").textContent = "";
   $("auto").disabled = true;
   const c = choices();
-  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, domain: DOMAIN, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
+  try { const r = await api("/api/ideas/auto", { method: "POST", body: { language: c.language, format: c.format, reel_style: c.reel_style, domain: DOMAIN, focus: $("focus").value.trim() } }); await load(); $("makeErr").style.color = "var(--accent)"; $("makeErr").textContent = `Making: ${r.topic.topic}`; }
   catch (e) { $("makeErr").style.color = ""; $("makeErr").textContent = e.message; } finally { $("auto").disabled = false; }
 };
 $("find").onclick = () => loadTrends(false);
@@ -269,6 +274,12 @@ function paint() {
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id.localeCompare(a.id));
   $("posts").innerHTML = list.map(card).join("") || `<div class="empty">Nothing here yet. Pick a trending idea or write a topic.</div>`;
 }
+// an old-style Reel -> the story look (the script is rewritten for it, then the Reel renders again)
+async function restyle(id, btn) {
+  btn.disabled = true;
+  try { await api(`/api/posts/${id}`, { method: "PUT", body: { reel_style: "story" } }); await load(); }
+  catch (e) { alert(e.message); btn.disabled = false; }
+}
 function card(p) {
   const r = p.render, reel = r?.reel, hasReel = p.format !== "carousel", hasSlides = p.format !== "reel";
   let video = "";
@@ -285,7 +296,7 @@ function card(p) {
   const d = p.draft || {};
   return `<div class="card post" id="c-${p.id}">
     <div class="top"><div><div class="t">${esc(d.title || p.topic)}</div>
-      <div class="m">${FMT[p.format] || p.format} · ${LANG[p.language || "en"]} · ${esc(p.platforms.join(" + "))} · ${esc(when)}${reel?.seconds ? ` · ${Math.round(reel.seconds)} s` : ""}${reel?.voice ? ` · voice: ${esc(reel.voice)}` : ""}</div></div>
+      <div class="m">${FMT[p.format] || p.format}${p.format !== "carousel" ? ` · ${esc(p.reel_style === "story" ? "story world" : p.reel_style || "")}` : ""} · ${LANG[p.language || "en"]} · ${esc(p.platforms.join(" + "))} · ${esc(when)}${reel?.seconds ? ` · ${Math.round(reel.seconds)} s` : ""}${reel?.voice ? ` · voice: ${esc(reel.voice)}` : ""}</div></div>
       <span class="st ${p.status}">${esc(p.status)}</span></div>
     ${video || slides ? `<div class="media">${video}${slides}</div>` : ""}
     ${p.error ? `<div class="err">${esc(p.error)}</div>` : ""}
@@ -296,6 +307,7 @@ function card(p) {
       ${["ready", "failed"].includes(p.status) && r && reel?.status !== "rendering" ? `<button class="small accent" onclick="act('${p.id}','approve',this)">Approve</button>` : ""}
       ${p.status === "approved" ? `<button class="ghost small" onclick="act('${p.id}','unapprove',this)">Unapprove</button>` : ""}
       ${!["published", "publishing"].includes(p.status) ? `
+        ${hasReel && !["story", "explainer"].includes(p.reel_style) ? `<button class="small accent" onclick="restyle('${p.id}',this)">✨ Remake in story look</button>` : ""}
         <button class="ghost small" onclick="redo('${p.id}',this)">↻ Redo with feedback</button>
         <button class="ghost small" onclick="twin('${p.id}','${other}',this)">+ ${LANG[other]} version</button>
         ${hasReel && p.draft ? `<label class="small" style="margin:0"><button class="ghost small" onclick="this.nextElementSibling.click()">🎙 My voice</button><input type="file" accept="audio/*" hidden onchange="voice('${p.id}',this)"></label>` : ""}

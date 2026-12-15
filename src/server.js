@@ -114,13 +114,13 @@ function createFromIdea(b) {
 }
 // Auto mode: take the most timely trending topic you haven't made yet and make it (as a sample, never published unapproved).
 // domain: one from config/domains.json; empty = the enabled domains take turns, one per day.
-async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "", domain = "" } = {}) {
+async function autoMake({ language = process.env.AUTO_REEL_LANGUAGE || "en", format = process.env.AUTO_POST_FORMAT || "both", focus = process.env.TRENDS_FOCUS || "", domain = "", reel_style } = {}) {
   const d = domains.get(domain) || domains.forDay();
   const { topics } = await trends.trending({ focus, domain: d?.id || "" });
   const made = new Set(db.all().map((p) => p.topic.toLowerCase()));
   const pick = topics.find((t) => !made.has(t.topic.toLowerCase()));
   if (!pick) throw new Error("You've already made every topic in the current trending list. Refresh it for new ones.");
-  const posts = createFromIdea({ ...pick, domain: pick.domain || d?.id, language, format });
+  const posts = createFromIdea({ ...pick, domain: pick.domain || d?.id, language, format, reel_style });
   posts.forEach((p) => sampleLater(p));
   return { topic: pick, posts };
 }

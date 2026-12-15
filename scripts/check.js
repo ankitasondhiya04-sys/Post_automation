@@ -13,3 +13,12 @@ try {
 } catch {}
 const env = path.join(__dirname, "..", ".env");
 if (!fs.existsSync(env)) console.warn("⚠ No .env file: running in demo mode. Copy .env.example to .env and add your keys.");
+// One-time update: older copies of .env.example set REEL_STYLE=cinematic, which keeps making the first, old-style Reels.
+// Switch it to the house style "story" once (the marker line stops this from running again, so a later choice is kept).
+else {
+  const text = fs.readFileSync(env, "utf8"), MARK = "# reel style updated to story";
+  if (!text.includes(MARK) && /^REEL_STYLE=cinematic\s*$/m.test(text)) {
+    fs.writeFileSync(env, text.replace(/^REEL_STYLE=cinematic\s*$/m, `${MARK} (the house look, config/reel-style.md). Others: explainer, cinematic, minimal, film\nREEL_STYLE=story`));
+    console.log("✔ .env: REEL_STYLE was the old default \"cinematic\"; switched to \"story\" (the dusk-street look). Set it back in .env if you really want cinematic.");
+  }
+}
