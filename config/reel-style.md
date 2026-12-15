@@ -77,6 +77,20 @@ Short beats long: 45-60 seconds, 6-8 scenes.
 - Our own brand and words: never copy another creator's names, logos or sign text.
 - Write narration in short phrases so every cut has a beat.
 
+## 5b. Editor's rules (what a viewer should never see)
+- Every sign is upright and faces the camera's side of the road; it is readable from both directions.
+- Things are what they look like: a phone is a phone on the sidewalk, not a building called "phone".
+- The world is there from the start: nothing pops out of the ground, nothing floats in mid-air
+  (no confetti, no flying slabs, awnings fixed to walls).
+- Shots are level (no tilt), never look steeply up, keep the subject fully in frame, and stay on one side
+  of the road for a stop (180-degree rule). Never cut between two near-identical framings (jump cut).
+- Cuts land on spoken phrases, never in the last second of a scene. Words change on the cut: no fade-outs
+  that ghost over the next shot.
+- Words stay in Instagram's safe area: nothing in the bottom ~380 px (caption) or the right ~150 px (buttons).
+- No internal labels on screen (chapter names like PROBLEM / RECAP). Cards show real words, not placeholders.
+- The van stays in its lane. Soft lamp glow, not glare; far windows are window-sized.
+- A darkened, centred end card, big enough to read.
+
 ## 6. Sound
 - Ankita's voice (ElevenLabs clone: Ankita for English, Anki for Hindi) in one continuous take.
 - Slow, soft background music under the voice. One low hit on the opening line only.
